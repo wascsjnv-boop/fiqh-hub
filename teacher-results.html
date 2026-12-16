@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نتائج الطلاب - لوحة المعلم</title>
+  <style>
+    body {
+      font-family: Tahoma, Arial, sans-serif;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 20px;
+      color: #222;
+    }
+    .container {
+      max-width: 900px;
+      margin: auto;
+      background: #fff;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 22px;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    input, button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button {
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #2e7d32;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      padding: 12px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: right;
+    }
+    th {
+      background: #f8fafc;
+    }
+    .status {
+      font-size: 13px;
+      color: #555;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>نتائج الطلاب</h1>
+    <div class="status" id="statusText">جاري تحميل النتائج...</div>
+
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="ابحث باسم الطالب أو الاختبار..." />
+      <button type="button" class="secondary" id="exportBtn">تصدير CSV</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>اسم الطالب</th>
+          <th>الاختبار</th>
+          <th>الدرجة</th>
+          <th>تاريخ الإرسال</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+
+  <script>
+    const resultsBody = document.getElementById("resultsBody");
+    const statusText = document.getElementById("statusText");
+    const searchInput = document.getElementById("searchInput");
+    const exportBtn = document.getElementById("exportBtn");
+
+    let allResults = [];
+
+    function formatDate(docData) {
+      if (docData.submittedAt && typeof docData.submittedAt.toDate === "function") {
+        return docData.submittedAt.toDate().toLocaleString("ar-EG");
+      }
+      if (docData.createdAtClient) {
+        return new Date(docData.createdAtClient).toLocaleString("ar-EG");
+      }
+      return "—";
+    }
+
+    function renderTable() {
+      const query = searchInput.value.trim().toLowerCase();
+      const filtered = allResults.filter((item) => {
+        const nameMatch = (item.studentName || "").toLowerCase().includes(query);
+        const examMatch = (item.examTitle || "").toLowerCase().includes(query);
+        return nameMatch || examMatch;
+      });
+
+      resultsBody.innerHTML = "";
+
+      if (filtered.length === 0) {
+        resultsBody.innerHTML = `<tr><td colspan="5">لا توجد نتائج مطابقة حتى الآن.</td></tr>`;
+        return;
+      }
+
+      filtered.forEach((item, index) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${index + 1}</td>
+          <td>${escapeHtml(item.studentName || "")}</td>
+          <td>${escapeHtml(item.examTitle || "")}</td>
+          <td>${item.score} / ${item.totalScore ?? 100}</td>
+          <td>${escapeHtml(item.formattedDate)}</td>
+        `;
+        resultsBody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    db.collection("exam_results")
+      .orderBy("submittedAt", "desc")
+      .onSnapshot(
+        (snapshot) => {
+          allResults = snapshot.docs.map((doc) => {
+            const data = doc.data();
+            return {
+              id: doc.id,
+              ...data,
+              formattedDate: formatDate(data)
+            };
+          });
+          statusText.textContent = `عدد النتائج المسجلة: ${allResults.length}`;
+          renderTable();
+        },
+        (error) => {
+          console.error(error);
+          statusText.textContent = "تعذر تحميل النتائج: " + error.message;
+        }
+      );
+
+    searchInput.addEventListener("input", renderTable);
+
+    exportBtn.addEventListener("click", () => {
+      if (allResults.length === 0) {
+        alert("لا توجد نتائج لتصديرها.");
+        return;
+      }
+      const rows = [
+        ["الاسم", "الاختبار", "الدرجة", "الدرجة الكلية", "تاريخ الإرسال"],
+        ...allResults.map((r) => [
+          r.studentName || "",
+          r.examTitle || "",
+          r.score ?? "",
+          r.totalScore ?? 100,
+          r.formattedDate || ""
+        ])
+      ];
+      const csvContent =
+        "﻿" +
+        rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("
+");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "exam-results.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>

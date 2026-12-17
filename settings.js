@@ -4,7 +4,7 @@
 window.EXAM_SETTINGS = {
 
     // مدة الانتظار بالساعات بعد الرسوب
-    WAIT_HOURS: 2,
+    WAIT_HOURS: 1,
 
     // النسبة اللي أقل منها الطالب ينتظر ويذاكر
     PASS_PERCENT: 50,

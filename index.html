@@ -475,6 +475,15 @@
                     </div>
                 </div>
 
+                <!-- رسالة إرسال النتيجة على الواتساب (يتحكم فيها settings.js) -->
+                <div id="wa-box" class="hidden no-print bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center space-y-3">
+                    <p id="wa-note" class="text-sm font-bold text-emerald-900 leading-relaxed"></p>
+                    <button id="wa-btn" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition shadow-sm">
+                        <i data-lucide="message-circle" class="w-5 h-5"></i>
+                        <span>إرسال النتيجة على الواتساب</span>
+                    </button>
+                </div>
+
                 <!-- أزرار الإجراءات بعد النتيجة -->
                 <div class="flex flex-wrap items-center justify-center gap-3 no-print">
                     <button onclick="window.print()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl transition flex items-center gap-2 text-sm">
@@ -1645,6 +1654,34 @@ ${link}`);
             };
         }
         refreshWelcome();
+    });
+    </script>
+    <!-- رسالة "صوّر النتيجة وأرسلها على الواتساب" -->
+    <script>
+    window.addEventListener('load', function () {
+        const S = window.EXAM_SETTINGS || {};
+        // تنظيف الرقم: يقبل 01012345678 أو +201012345678 أو 00201012345678
+        let num = String(S.WHATSAPP_NUMBER || '').replace(/\D/g, '');
+        if (num.indexOf('00') === 0) num = num.slice(2);
+        if (/^01\d{9}$/.test(num)) num = '20' + num.slice(1); // رقم مصري محلي
+        const box = document.getElementById('wa-box');
+        const btn = document.getElementById('wa-btn');
+        if (!box || !btn || num.length < 8 || num.length > 15) return; // مفيش رقم = الرسالة مخفية
+
+        document.getElementById('wa-note').textContent = S.WHATSAPP_NOTE ||
+            'صوّر شاشة النتيجة (سكرين شوت) وأرسلها على الواتساب.';
+        box.classList.remove('hidden');
+
+        btn.addEventListener('click', function () {
+            const txt = function (id) {
+                const el = document.getElementById(id);
+                return el ? el.textContent.trim() : '';
+            };
+            const msg = 'السلام عليكم، أنا ' + txt('cert-student-name') +
+                '، نتيجتي في اختبار «' + txt('cert-exam-title') + '»: ' + txt('res-percentage') +
+                '. (سكرين شوت النتيجة مرفق)';
+            window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+        });
     });
     </script>
 </body>

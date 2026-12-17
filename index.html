@@ -132,6 +132,33 @@
             </div>
             <h2 class="text-2xl font-extrabold text-slate-900">مرحباً بك في منصة كن محمديا</h2>
             <p class="text-slate-600 leading-relaxed">لفتح الاختبار، استخدم الرابط الذي أرسله لك المعلم (من واتساب أو الرسالة) مباشرة.</p>
+            <!-- شاشة الانتظار: تظهر للطالب لو فتح الموقع بدون رابط اختبار -->
+<section id="landing-view" class="hidden max-w-xl mx-auto bg-white rounded-3xl p-8 sm:p-10 border border-slate-200 shadow-lg text-center space-y-5">
+    <div class="w-16 h-16 bg-brand-50 text-brand-600 rounded-2xl flex items-center justify-center mx-auto">
+        <i data-lucide="link" class="w-9 h-9"></i>
+    </div>
+    <h2 class="text-2xl font-extrabold text-slate-900">مرحباً بك في منصة كن محمديا</h2>
+    <p class="text-slate-600 leading-relaxed">لفتح الاختبار، استخدم الرابط الذي أرسله لك المعلم (من واتساب أو الرسالة) مباشرة.</p>
+
+    <!-- أزرار قناة التليجرام والواتساب -->
+    <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <a href="https://t.me/wertvcx" target="_blank" rel="noopener noreferrer"
+           class="w-full sm:w-auto px-5 py-3 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl transition inline-flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>قناة التليجرام</span>
+        </a>
+        <a href="https://chat.whatsapp.com/KQY8Y6Vww3zLwz9lzMsaeV" target="_blank" rel="noopener noreferrer"
+           class="w-full sm:w-auto px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition inline-flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span>قناة الواتساب</span>
+        </a>
+    </div>
+
+    <p class="text-sm font-semibold text-slate-600 pt-1">
+        هذه القنوات للمعلومات الدينية والدروس.
+    </p>
+</section>
+            
         </section>
 
         <!-- ========================================== -->
@@ -1441,6 +1468,85 @@ ${link}`);
                 .replace(/"/g, "&quot;")
                 .replace(/'/g, "&#039;");
         }
+        // ========== منع إعادة الدخول وتنبيه تصوير الشاشة للواتساب ==========
+const TEACHER_WHATSAPP_NUMBER = '201095980036';
+const TEACHER_WHATSAPP_DISPLAY = '01095980036';
+
+function getExamLockKey(exam) {
+    const title = (exam && exam.title ? exam.title : 'exam').trim();
+    const qCount = exam && Array.isArray(exam.questions) ? exam.questions.length : 0;
+    return 'fiqh_hub_locked_' + encodeURIComponent(title + '_' + qCount);
+}
+
+function lockExamForStudent(exam, studentScore = null, totalPoints = null, hasWrongAnswer = false) {
+    try {
+        const key = getExamLockKey(exam);
+        localStorage.setItem(key, JSON.stringify({
+            locked: true,
+            score: studentScore,
+            total: totalPoints,
+            hasWrongAnswer: hasWrongAnswer,
+            lockedAt: new Date().toLocaleString('ar-EG')
+        }));
+    } catch (e) {
+        console.error('تعذر حفظ حالة قفل الاختبار:', e);
+    }
+}
+
+function handleExamFinishedLock(exam, studentScore, totalPoints) {
+    const hasWrong = Number(studentScore) < Number(totalPoints);
+    if (hasWrong) {
+        lockExamForStudent(exam, studentScore, totalPoints, true);
+    }
+    showExamAttemptNotice(exam, studentScore, totalPoints, hasWrong);
+}
+
+function showExamAttemptNotice(exam, studentScore = null, totalPoints = null, hasWrong = false) {
+    const whatsappMsg = encodeURIComponent(
+        `السلام عليكم، لقد قمت بأداء اختبار "${exam && exam.title ? exam.title : 'الاختبار'}" وهذه صورة الشاشة للنتيجة.`
+    );
+    const whatsappUrl = `https://wa.me/${TEACHER_WHATSAPP_NUMBER}?text=${whatsappMsg}`;
+
+    const scoreLine = (studentScore !== null && totalPoints !== null)
+        ? `\nالنتيجة: ${studentScore} من ${totalPoints}`
+        : '';
+
+    const statusLine = hasWrong
+        ? '\nتنبيه: تم تسجيل وجود إجابات خاطئة ولا يُسمح بإعادة دخول الاختبار مرة أخرى.'
+        : '\nتنبيه: تم تسجيل إتمام الاختبار.';
+
+    const fullMessage =
+        `يرجى تصوير الشاشة (Screenshot) الآن وإرسال الصورة على رقم الواتساب: ${TEACHER_WHATSAPP_DISPLAY}` +
+        scoreLine +
+        statusLine;
+
+    if (typeof showToast === 'function') {
+        showToast(`صوّر الشاشة وأرسلها على واتساب ${TEACHER_WHATSAPP_DISPLAY}`);
+    }
+
+    alert(fullMessage);
+
+    if (confirm(`هل تريد فتح واتساب الآن لإرسال النتيجة على الرقم ${TEACHER_WHATSAPP_DISPLAY}؟`)) {
+        window.open(whatsappUrl, '_blank');
+    }
+}
+
+function checkIfExamLocked(exam) {
+    try {
+        const key = getExamLockKey(exam);
+        const raw = localStorage.getItem(key);
+        if (!raw) return false;
+
+        const data = JSON.parse(raw);
+        if (!data || !data.locked) return false;
+
+        showExamAttemptNotice(exam, data.score, data.total, Boolean(data.hasWrongAnswer));
+        return true;
+    } catch (e) {
+        return false;
+    }
+        }
+                
     </script>
 </body>
 </html>

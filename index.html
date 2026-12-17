@@ -475,13 +475,18 @@
                     </div>
                 </div>
 
-                <!-- رسالة إرسال النتيجة على الواتساب (يتحكم فيها settings.js) -->
-                <div id="wa-box" class="hidden no-print bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center space-y-3">
-                    <p id="wa-note" class="text-sm font-bold text-emerald-900 leading-relaxed"></p>
-                    <button id="wa-btn" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition shadow-sm">
-                        <i data-lucide="message-circle" class="w-5 h-5"></i>
-                        <span>إرسال النتيجة على الواتساب</span>
-                    </button>
+                <!-- إشعار: صوّر النتيجة وأرسلها على الواتساب (الرقم من settings.js) -->
+                <div id="wa-box" class="no-print bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 flex items-start gap-3 text-right">
+                    <div class="w-12 h-12 shrink-0 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="message-circle" class="w-6 h-6"></i>
+                    </div>
+                    <div class="flex-1 space-y-3">
+                        <p id="wa-note" class="text-sm sm:text-base font-bold text-emerald-900 leading-relaxed">صوّر شاشة النتيجة (سكرين شوت) وأرسلها للمعلم على الواتساب ليتم تقييمك.</p>
+                        <button id="wa-btn" type="button" class="hidden inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition shadow-sm">
+                            <i data-lucide="message-circle" class="w-5 h-5"></i>
+                            <span>إرسال النتيجة على الواتساب</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- أزرار الإجراءات بعد النتيجة -->
@@ -1656,7 +1661,7 @@ ${link}`);
         refreshWelcome();
     });
     </script>
-    <!-- رسالة "صوّر النتيجة وأرسلها على الواتساب" -->
+    <!-- زرار الواتساب في إشعار النتيجة -->
     <script>
     window.addEventListener('load', function () {
         const S = window.EXAM_SETTINGS || {};
@@ -1664,14 +1669,12 @@ ${link}`);
         let num = String(S.WHATSAPP_NUMBER || '').replace(/\D/g, '');
         if (num.indexOf('00') === 0) num = num.slice(2);
         if (/^01\d{9}$/.test(num)) num = '20' + num.slice(1); // رقم مصري محلي
-        const box = document.getElementById('wa-box');
         const btn = document.getElementById('wa-btn');
-        if (!box || !btn || num.length < 8 || num.length > 15) return; // مفيش رقم = الرسالة مخفية
+        const note = document.getElementById('wa-note');
+        if (note && S.WHATSAPP_NOTE) note.textContent = S.WHATSAPP_NOTE;
+        if (!btn || num.length < 8 || num.length > 15) return; // مفيش رقم = الإشعار يظهر من غير زرار
 
-        document.getElementById('wa-note').textContent = S.WHATSAPP_NOTE ||
-            'صوّر شاشة النتيجة (سكرين شوت) وأرسلها على الواتساب.';
-        box.classList.remove('hidden');
-
+        btn.classList.remove('hidden');
         btn.addEventListener('click', function () {
             const txt = function (id) {
                 const el = document.getElementById(id);

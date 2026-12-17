@@ -530,6 +530,21 @@
             </div>
 
         </section>
+        <footer class="no-print border-t border-slate-200 bg-white mt-8">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-center gap-3">
+        <span class="text-sm font-semibold text-slate-500">تابعنا:</span>
+        <a href="https://t.me/wertvcx" target="_blank" rel="noopener noreferrer"
+           title="قناة التليجرام" aria-label="قناة التليجرام"
+           class="w-10 h-10 rounded-full bg-sky-500 hover:bg-sky-600 text-white flex items-center justify-center transition shadow-sm">
+            <i data-lucide="send" class="w-5 h-5"></i>
+        </a>
+        <a href="https://chat.whatsapp.com/KQY8Y6Vww3zLwz9lzMsaeV" target="_blank" rel="noopener noreferrer"
+           title="قناة الواتساب" aria-label="قناة الواتساب"
+           class="w-10 h-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition shadow-sm">
+            <i data-lucide="message-circle" class="w-5 h-5"></i>
+        </a>
+    </div>
+        </footer>
 
     </main>
     <footer class="no-print border-t border-slate-200 bg-white mt-8">
@@ -1563,85 +1578,21 @@ function checkIfExamLocked(exam) {
         }
                 
     </script>
-    <script>
-
-    </script>
-    <script>
-window.addEventListener('load', function () {
-    const LOCK_PERCENT = 80; // أقل من النسبة دي = يتقفل الاختبار على الطالب
-
-    async function lockKey() {
-        if (!activeExamKey || isTeacher) return null; // المعلم والمعاينة مستثنيين
-        return 'examLock_' + (await hashPassword(activeExamKey)).slice(0, 12);
-    }
-    async function isLocked() {
-        try { const k = await lockKey(); return !!(k && localStorage.getItem(k)); }
-        catch (e) { return false; }
-    }
-    async function lockExam() {
-        try { const k = await lockKey(); if (k) localStorage.setItem(k, '1'); }
-        catch (e) {}
-    }
-    function currentPercent() {
-        let earned = 0, total = 0;
-        activeStudentExam.questions.forEach(function (q, i) {
-            const pts = parseInt(q.points, 10) || 1;
-            total += pts;
-            if (studentAnswers[i] === q.correctIndex) earned += pts;
-        });
-        return total > 0 ? Math.round(earned / total * 100) : 0;
-    }
-    const LOCK_TEXT = 'لا يمكنك دخول هذا الاختبار مرة أخرى لأن نتيجتك كانت أقل من ' + LOCK_PERCENT + '%';
-
-    // تعطيل زر البدء وإظهار رسالة على شاشة الترحيب
-    async function applyLockUI() {
-        if (!(await isLocked())) return;
-        const btn = document.querySelector('#student-welcome button[onclick="startStudentExam()"]');
-        if (btn) { btn.disabled = true; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
-        if (!document.getElementById('lock-msg')) {
-            const p = document.createElement('p');
-            p.id = 'lock-msg';
-            p.className = 'text-sm font-bold text-red-600 text-center mt-3';
-            p.textContent = LOCK_TEXT;
-            (btn ? btn.parentNode : document.getElementById('student-welcome')).appendChild(p);
-        }
-    }
-
-    if (typeof window.startStudentExam === 'function') {
-        const originalStart = window.startStudentExam;
-        window.startStudentExam = async function () {
-            if (await isLocked()) { showToast(LOCK_TEXT, true); applyLockUI(); return; }
-            return originalStart.apply(this, arguments);
-        };
-    }
-
-    if (typeof window.submitStudentExam === 'function') {
-        const originalSubmit = window.submitStudentExam;
-        window.submitStudentExam = function () {
-            const result = originalSubmit.apply(this, arguments);
-            try { if (currentPercent() < LOCK_PERCENT) lockExam(); } catch (e) {}
-            return result;
-        };
-    }
-
-    if (typeof window.retakeExam === 'function') {
-        const originalRetake = window.retakeExam;
-        window.retakeExam = async function () {
-            if (await isLocked()) { showToast(LOCK_TEXT, true); return; }
-            return originalRetake.apply(this, arguments);
-        };
-    }
-
-    if (typeof window.setupStudentWelcomeScreen === 'function') {
-        const originalSetup = window.setupStudentWelcomeScreen;
-        window.setupStudentWelcomeScreen = function () {
-            const r = originalSetup.apply(this, arguments);
-            applyLockUI();
-            return r;
-        };
-    }
-    applyLockUI();
-});
-            </script>
+    <footer class="no-print border-t border-slate-200 bg-white mt-8">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-center gap-3">
+        <span class="text-sm font-semibold text-slate-500">تابعنا:</span>
+        <a href="https://t.me/wertvcx" target="_blank" rel="noopener noreferrer"
+           title="قناة التليجرام" aria-label="قناة التليجرام"
+           class="w-10 h-10 rounded-full bg-sky-500 hover:bg-sky-600 text-white flex items-center justify-center transition shadow-sm">
+            <i data-lucide="send" class="w-5 h-5"></i>
+        </a>
+        <a href="https://chat.whatsapp.com/KQY8Y6Vww3zLwz9lzMsaeV" target="_blank" rel="noopener noreferrer"
+           title="قناة الواتساب" aria-label="قناة الواتساب"
+           class="w-10 h-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition shadow-sm">
+            <i data-lucide="message-circle" class="w-5 h-5"></i>
+        </a>
+    </div>
+    </footer>
+    
 </body>
 </html>

@@ -9,10 +9,10 @@ window.EXAM_SETTINGS = {
     
 
     // النسبة اللي أقل منها الطالب ينتظر ويذاكر
-}
+    {
     PASS_PERCENT: 50,    WHATSAPP_NUMBER: '01095980036',
     WHATSAPP_NOTE: 'صوّر شاشة النتيجة (سكرين شوت) وأرسلها على الواتساب.',
-    {
+        }
     // رابط الدرس اللي يظهر للطالب اللي يرسب (لكل الاختبارات)
     DEFAULT_LESSON_URL: 'https://t.me/wertvcx/2934',
 

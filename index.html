@@ -1511,48 +1511,6 @@ function showExamAttemptNotice(exam, studentScore = null, totalPoints = null, ha
     );
     const whatsappUrl = `https://wa.me/${TEACHER_WHATSAPP_NUMBER}?text=${whatsappMsg}`;
 
-    const scoreLine = (studentScore !== null && totalPoints !== null)
-        ? `\nالنتيجة: ${studentScore} من ${totalPoints}`
-        : '';
-
-    const statusLine = hasWrong
-        ? '\nتنبيه: تم تسجيل وجود إجابات خاطئة ولا يُسمح بإعادة دخول الاختبار مرة أخرى.'
-        : '\nتنبيه: تم تسجيل إتمام الاختبار.';
-
-    const fullMessage =
-        `يرجى تصوير الشاشة (Screenshot) الآن وإرسال الصورة على رقم الواتساب: ${TEACHER_WHATSAPP_DISPLAY}` +
-        scoreLine +
-        statusLine;
-
-    if (typeof showToast === 'function') {
-        showToast(`صوّر الشاشة وأرسلها على واتساب ${TEACHER_WHATSAPP_DISPLAY}`);
-    }
-
-    alert(fullMessage);
-
-    if (confirm(`هل تريد فتح واتساب الآن لإرسال النتيجة على الرقم ${TEACHER_WHATSAPP_DISPLAY}؟`)) {
-        window.open(whatsappUrl, '_blank');
-    }
-}
-
-function checkIfExamLocked(exam) {
-    try {
-        const key = getExamLockKey(exam);
-        const raw = localStorage.getItem(key);
-        if (!raw) return false;
-
-        const data = JSON.parse(raw);
-        if (!data || !data.locked) return false;
-
-        showExamAttemptNotice(exam, data.score, data.total, Boolean(data.hasWrongAnswer));
-        return true;
-    } catch (e) {
-        return false;
-    }
-        }
-                
-    </script>
-    
     <script>
 window.addEventListener('load', function () {
     // ============ الإعدادات (عدّل هنا) ============

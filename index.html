@@ -16,6 +16,8 @@
     <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <!-- إعدادات المنصة (مدة الانتظار ورابط الدرس): عدّلها من ملف settings.js -->
     <script src="settings.js"></script>
+    <!-- فهرس الاختبارات (للقائمة اللي بتظهر للطالب): عدّله من ملف exams.js -->
+    <script src="exams.js"></script>
     
     <script>
         tailwind.config = {
@@ -134,6 +136,10 @@
             </div>
             <h2 class="text-2xl font-extrabold text-slate-900">مرحباً بك في منصة كن محمديا</h2>
             <p class="text-slate-600 leading-relaxed">لفتح الاختبار، استخدم الرابط الذي أرسله لك المعلم (من واتساب أو الرسالة) مباشرة.</p>
+            <button id="landing-catalog-btn" type="button" class="px-5 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl transition inline-flex items-center justify-center gap-2 shadow-sm">
+                <i data-lucide="list-checks" class="w-5 h-5"></i>
+                <span>عرض قائمة الاختبارات</span>
+            </button>
         </section>
 
         <!-- ========================================== -->
@@ -534,6 +540,23 @@
                    class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-none">
             <p id="login-error" class="hidden text-sm text-red-600">كلمة السر غير صحيحة.</p>
             <button onclick="submitLogin()" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl transition">دخول</button>
+        </div>
+    </div>
+
+    <!-- أيقونة قائمة الاختبارات (تظهر في كل الصفحات) -->
+    <button id="catalog-fab" type="button" title="قائمة الاختبارات" aria-label="قائمة الاختبارات"
+            class="no-print fixed bottom-5 right-5 z-40 w-14 h-14 rounded-full bg-brand-600 hover:bg-brand-700 text-white shadow-lg shadow-brand-600/30 flex items-center justify-center transition">
+        <i data-lucide="list-checks" class="w-7 h-7"></i>
+    </button>
+
+    <div id="catalog-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between p-4 border-b border-slate-100">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2"><i data-lucide="list-checks" class="w-5 h-5 text-brand-600"></i> قائمة الاختبارات</h3>
+                <button id="catalog-close" type="button" class="text-slate-400 hover:text-slate-700" aria-label="إغلاق"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="px-4 pt-3 text-xs text-slate-500 leading-relaxed">ابدأ بالاختبار الأول، وكل اختبار يتفتح بعد نجاحك في اللي قبله.</p>
+            <div id="catalog-list" class="p-4 space-y-3 overflow-y-auto"></div>
         </div>
     </div>
 
@@ -1549,9 +1572,10 @@ ${link}`);
         function setStartDisabled(flag) {
             const b = startBtn();
             if (!b) return;
-            b.disabled = flag;
-            b.classList.toggle('opacity-50', flag);
-            b.classList.toggle('cursor-not-allowed', flag);
+            const blocked = flag || (typeof window.__seqBlockMsg === 'function' && !!window.__seqBlockMsg());
+            b.disabled = blocked;
+            b.classList.toggle('opacity-50', blocked);
+            b.classList.toggle('cursor-not-allowed', blocked);
         }
 
         // ===== صندوق الانتظار + العدّاد =====
@@ -1685,6 +1709,267 @@ ${link}`);
                 '. (سكرين شوت النتيجة مرفق)';
             window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
         });
+    });
+    </script>
+    <!-- فهرس الاختبارات: قائمة + فتح بالترتيب بعد النجاح -->
+    <script>
+    window.addEventListener('load', function () {
+        const S = window.EXAM_SETTINGS || {};
+        const PASS = typeof S.PASS_PERCENT === 'number' ? S.PASS_PERCENT : 50;
+        const WAIT_HOURS = (typeof S.WAIT_HOURS === 'number' && S.WAIT_HOURS >= 0) ? S.WAIT_HOURS : 24;
+        const CATALOG = (Array.isArray(window.EXAMS_CATALOG) ? window.EXAMS_CATALOG : [])
+            .filter(function (e) { return e && typeof e.key === 'string' && e.key; });
+        const $ = function (id) { return document.getElementById(id); };
+
+        function hash(str) {
+            let x = 5381;
+            for (let i = 0; i < str.length; i++) x = ((x * 33) ^ str.charCodeAt(i)) >>> 0;
+            return x.toString(36);
+        }
+        function passKey(e) { return 'examPass_' + hash(e.key); }
+        function passedPct(e) {
+            try {
+                const v = localStorage.getItem(passKey(e));
+                return v === null ? null : parseInt(v, 10);
+            } catch (err) { return null; }
+        }
+        function currentIndex() {
+            return activeExamKey ? CATALOG.findIndex(function (e) { return e.key === activeExamKey; }) : -1;
+        }
+        function isUnlocked(i) {
+            return isTeacher || i === 0 || passedPct(CATALOG[i - 1]) !== null;
+        }
+        function fmt(ms) {
+            const s = Math.floor(ms / 1000);
+            const p = function (n) { return String(n).padStart(2, '0'); };
+            return p(Math.floor(s / 3600)) + ':' + p(Math.floor(s % 3600 / 60)) + ':' + p(s % 60);
+        }
+
+        // رسالة المنع لو الاختبار الحالي لسه مقفول بالترتيب (فاضية = مفتوح)
+        window.__seqBlockMsg = function () {
+            if (isTeacher || !activeExamKey) return '';
+            const i = currentIndex();
+            if (i <= 0 || isUnlocked(i)) return '';
+            return 'هذا الاختبار يتفتح بعد نجاحك في «' + CATALOG[i - 1].title + '» بنسبة ' + PASS + '% أو أكثر.';
+        };
+
+        function openExam(e) {
+            const quiz = $('student-quiz-area');
+            if (quiz && !quiz.classList.contains('hidden')) {
+                if (!window.confirm('سيتم ترك الاختبار الحالي وفقدان إجاباتك. هل تريد المتابعة؟')) return;
+            }
+            window.location.hash = 'exam=' + e.key;
+            window.location.reload();
+        }
+
+        // ===== نافذة القائمة =====
+        async function renderList() {
+            const list = $('catalog-list');
+            list.innerHTML = '';
+            if (!CATALOG.length) {
+                const p = document.createElement('p');
+                p.className = 'text-center text-slate-500 text-sm py-6';
+                p.textContent = 'لا توجد اختبارات منشورة بعد.';
+                list.appendChild(p);
+                return;
+            }
+            for (let i = 0; i < CATALOG.length; i++) {
+                const e = CATALOG[i];
+                const pct = passedPct(e);
+                const unlocked = isUnlocked(i);
+
+                // هل الطالب في فترة انتظار بعد رسوب؟
+                let waitLeft = 0;
+                try {
+                    const fk = 'examFail_' + (await hashPassword(e.key)).slice(0, 12);
+                    const failedAt = parseInt(localStorage.getItem(fk), 10);
+                    if (failedAt) waitLeft = failedAt + WAIT_HOURS * 3600 * 1000 - Date.now();
+                } catch (err) {}
+
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-3 p-3 rounded-xl border ' +
+                    (e.key === activeExamKey ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white');
+
+                const num = document.createElement('div');
+                num.className = 'w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-600 text-sm font-bold flex items-center justify-center';
+                num.textContent = String(i + 1);
+
+                const info = document.createElement('div');
+                info.className = 'flex-1 min-w-0';
+                const t = document.createElement('div');
+                t.className = 'text-sm font-bold text-slate-800 truncate';
+                t.textContent = e.title || ('الاختبار ' + (i + 1));
+                const st = document.createElement('div');
+                st.className = 'text-xs mt-0.5 ';
+                if (pct !== null) { st.className += 'text-emerald-600 font-semibold'; st.textContent = '✅ نجحت (' + pct + '%)'; }
+                else if (!unlocked) { st.className += 'text-slate-400'; st.textContent = '🔒 يتفتح بعد النجاح في الاختبار السابق'; }
+                else if (waitLeft > 0) { st.className += 'text-amber-600 font-semibold'; st.textContent = '⏳ راجع الدرس وعُد بعد ' + fmt(waitLeft); }
+                else { st.className += 'text-brand-600 font-semibold'; st.textContent = 'متاح الآن'; }
+                info.appendChild(t);
+                info.appendChild(st);
+
+                row.appendChild(num);
+                row.appendChild(info);
+
+                if (unlocked) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'shrink-0 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-lg transition';
+                    b.textContent = pct !== null ? 'فتح' : 'ابدأ';
+                    b.addEventListener('click', function () { openExam(e); });
+                    row.appendChild(b);
+                }
+                list.appendChild(row);
+            }
+        }
+        function openModal() { $('catalog-modal').classList.remove('hidden'); renderList(); }
+        function closeModal() { $('catalog-modal').classList.add('hidden'); }
+        $('catalog-fab').addEventListener('click', openModal);
+        $('catalog-close').addEventListener('click', closeModal);
+        $('catalog-modal').addEventListener('click', function (ev) { if (ev.target === ev.currentTarget) closeModal(); });
+        const lb = $('landing-catalog-btn');
+        if (lb) lb.addEventListener('click', openModal);
+
+        // ===== شاشة الترحيب: منع الاختبار المقفول بالترتيب =====
+        function applySeqUI() {
+            const old = $('seq-box');
+            if (old && old.parentNode) old.parentNode.removeChild(old);
+            const msg = window.__seqBlockMsg();
+            const b = document.querySelector('#student-welcome button[onclick="startStudentExam()"]');
+            if (!msg) return;
+            if (b) { b.disabled = true; b.classList.add('opacity-50', 'cursor-not-allowed'); }
+            const welcome = $('student-welcome');
+            if (!welcome) return;
+            const box = document.createElement('div');
+            box.id = 'seq-box';
+            box.className = 'bg-slate-50 border border-slate-300 rounded-2xl p-4 text-center space-y-3 mt-4';
+            const p = document.createElement('p');
+            p.className = 'text-sm font-bold text-slate-700 leading-relaxed';
+            p.textContent = '🔒 ' + msg;
+            box.appendChild(p);
+            const prev = CATALOG[currentIndex() - 1];
+            if (prev) {
+                const a = document.createElement('button');
+                a.type = 'button';
+                a.className = 'px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold rounded-xl transition';
+                a.textContent = 'افتح الاختبار السابق';
+                a.addEventListener('click', function () { openExam(prev); });
+                box.appendChild(a);
+            }
+            welcome.appendChild(box);
+        }
+
+        if (typeof window.setupStudentWelcomeScreen === 'function') {
+            const origSetup = window.setupStudentWelcomeScreen;
+            window.setupStudentWelcomeScreen = function () {
+                const r = origSetup.apply(this, arguments);
+                applySeqUI();
+                return r;
+            };
+        }
+        if (typeof window.startStudentExam === 'function') {
+            const origStart = window.startStudentExam;
+            window.startStudentExam = function () {
+                const msg = window.__seqBlockMsg();
+                if (msg) { showToast(msg, true); applySeqUI(); return; }
+                return origStart.apply(this, arguments);
+            };
+        }
+
+        // ===== عند التسليم: سجّل النجاح وأظهر زرار الاختبار التالي =====
+        if (typeof window.submitStudentExam === 'function') {
+            const origSubmit = window.submitStudentExam;
+            window.submitStudentExam = function () {
+                const r = origSubmit.apply(this, arguments);
+                try {
+                    const old = $('next-exam-box');
+                    if (old && old.parentNode) old.parentNode.removeChild(old);
+                    const i = currentIndex();
+                    const pct = parseInt(($('res-percentage') || {}).textContent, 10);
+                    if (!isTeacher && i >= 0 && pct >= PASS) {
+                        const prevBest = passedPct(CATALOG[i]);
+                        localStorage.setItem(passKey(CATALOG[i]), String(Math.max(pct, prevBest === null ? 0 : prevBest)));
+                        const box = document.createElement('div');
+                        box.id = 'next-exam-box';
+                        box.className = 'no-print bg-brand-50 border border-brand-200 rounded-2xl p-4 text-center space-y-3';
+                        const p = document.createElement('p');
+                        p.className = 'text-sm font-bold text-brand-900';
+                        const next = CATALOG[i + 1];
+                        if (next) {
+                            p.textContent = '🎉 أحسنت! اختبارك التالي أصبح متاحاً.';
+                            box.appendChild(p);
+                            const b = document.createElement('button');
+                            b.type = 'button';
+                            b.className = 'px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold rounded-xl transition';
+                            b.textContent = 'انتقل للاختبار التالي';
+                            b.addEventListener('click', function () { openExam(next); });
+                            box.appendChild(b);
+                        } else {
+                            p.textContent = '🎉 ما شاء الله! أنهيت جميع الاختبارات.';
+                            box.appendChild(p);
+                        }
+                        const anchor = $('wa-box') || $('certificate-area');
+                        if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
+                    }
+                } catch (err) {}
+                return r;
+            };
+        }
+
+        // ===== للمعلم: سطر الفهرس بعد النشر =====
+        function showCatalogEntry() {
+            const link = ($('generated-link') || {}).value || '';
+            const i = link.indexOf('#exam=');
+            if (i < 0) return;
+            const key = link.slice(i + 6);
+            const decoded = decodeExamData(key);
+            const title = $('exam-title').value.trim();
+            if (!decoded || decoded.title !== title) return;
+            const entry = '    { title: ' + JSON.stringify(title) + ', key: ' + JSON.stringify(key) + ' },';
+            let box = $('catalog-entry-box');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'catalog-entry-box';
+                box.className = 'p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-900 space-y-2';
+                const p = document.createElement('p');
+                p.className = 'font-bold leading-relaxed';
+                p.textContent = 'لإضافة الاختبار لقائمة الطلبة: انسخ السطر ده، وافتح ملف exams.js على GitHub والصقه جوه القوسين [ ] بالترتيب اللي عايزه، ثم Commit.';
+                const ta = document.createElement('textarea');
+                ta.id = 'catalog-entry-text';
+                ta.readOnly = true;
+                ta.rows = 3;
+                ta.dir = 'ltr';
+                ta.className = 'w-full px-2 py-1.5 bg-white border border-indigo-200 rounded-lg font-mono text-[11px] outline-none';
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition';
+                btn.textContent = 'نسخ سطر الفهرس';
+                btn.addEventListener('click', function () {
+                    ta.select();
+                    ta.setSelectionRange(0, 999999);
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(ta.value).then(function () { showToast('تم نسخ سطر الفهرس!'); })
+                            .catch(function () { try { document.execCommand('copy'); showToast('تم نسخ سطر الفهرس!'); } catch (e) {} });
+                    } else {
+                        try { document.execCommand('copy'); showToast('تم نسخ سطر الفهرس!'); } catch (e) {}
+                    }
+                });
+                box.appendChild(p); box.appendChild(ta); box.appendChild(btn);
+                $('share-box').appendChild(box);
+            }
+            $('catalog-entry-text').value = entry;
+        }
+        if (typeof window.publishExam === 'function') {
+            const origPublish = window.publishExam;
+            window.publishExam = function () {
+                const r = origPublish.apply(this, arguments);
+                try { showCatalogEntry(); } catch (err) {}
+                return r;
+            };
+        }
+
+        // الحالة الأولية
+        applySeqUI();
     });
     </script>
 </body>

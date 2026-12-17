@@ -13,7 +13,7 @@ window.EXAM_SETTINGS = {
     DEFAULT_LESSON_URL: 'https://t.me/wertvcx/2934',
 
     // رقم الواتساب (غيّره برقمك)
-    WHATSAPP_NUMBER: '01012345678',
+    WHATSAPP_NUMBER: '01095980036',
 
     // نص الإشعار اللي يظهر مع النتيجة
     WHATSAPP_NOTE: 'صوّر شاشة النتيجة (سكرين شوت) وأرسلها للمعلم على الواتساب ليتم تقييمك.',

@@ -14,6 +14,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- استيراد مكتبة أيقونات Lucide -->
     <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <!-- إعدادات المنصة (مدة الانتظار ورابط الدرس): عدّلها من ملف settings.js -->
+    <script src="settings.js"></script>
     
     <script>
         tailwind.config = {
@@ -1476,27 +1478,25 @@ ${link}`);
     <!-- قفل الانتظار بعد الرسوب + رابط الدرس -->
     <script>
     window.addEventListener('load', function () {
-        // ============ الإعدادات (عدّل هنا) ============
-        const PASS_PERCENT = 50;   // أقل من النسبة دي = ينتظر ويذاكر
-        const WAIT_HOURS = 2;      // مدة الانتظار بالساعات (24 = يوم كامل)
-        const DEFAULT_LESSON_URL = 'https://t.me/wertvcx/2934';
-        const LESSONS = {
-            // رابط درس لكل اختبار، اكتب عنوان الاختبار بالظبط:
-            // 'اختبار باب الاستنجاء': 'https://رابط-الدرس'
-        };
-        // ===============================================
+        // الإعدادات تتعدّل من ملف settings.js (القيم هنا احتياطية فقط)
+        const S = window.EXAM_SETTINGS || {};
+        const PASS_PERCENT = typeof S.PASS_PERCENT === 'number' ? S.PASS_PERCENT : 50;
+        const WAIT_HOURS = (typeof S.WAIT_HOURS === 'number' && S.WAIT_HOURS >= 0) ? S.WAIT_HOURS : 24;
+        const DEFAULT_LESSON_URL = typeof S.DEFAULT_LESSON_URL === 'string' ? S.DEFAULT_LESSON_URL : '';
+        const LESSONS = S.LESSONS || {};
 
         async function lockKey() {
             if (!activeExamKey || isTeacher) return null; // المعلم والمعاينة مستثنيين
-            return 'examWait_' + (await hashPassword(activeExamKey)).slice(0, 12);
+            return 'examFail_' + (await hashPassword(activeExamKey)).slice(0, 12);
         }
         async function remainingMs() {
             try {
                 const k = await lockKey();
                 if (!k) return 0;
-                const until = parseInt(localStorage.getItem(k), 10);
-                if (!until) return 0;
-                const left = until - Date.now();
+                // المخزَّن = وقت الرسوب، فأي تعديل في WAIT_HOURS يسري فوراً
+                const failedAt = parseInt(localStorage.getItem(k), 10);
+                if (!failedAt) return 0;
+                const left = failedAt + WAIT_HOURS * 3600 * 1000 - Date.now();
                 if (left <= 0) { localStorage.removeItem(k); return 0; }
                 return left;
             } catch (e) { return 0; }
@@ -1504,7 +1504,7 @@ ${link}`);
         async function setWait() {
             try {
                 const k = await lockKey();
-                if (k) localStorage.setItem(k, String(Date.now() + WAIT_HOURS * 3600 * 1000));
+                if (k) localStorage.setItem(k, String(Date.now()));
             } catch (e) {}
         }
         async function clearWait() {

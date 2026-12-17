@@ -1521,6 +1521,9 @@ ${link}`);
         const WAIT_HOURS = (typeof S.WAIT_HOURS === 'number' && S.WAIT_HOURS >= 0) ? S.WAIT_HOURS : 24;
         const DEFAULT_LESSON_URL = typeof S.DEFAULT_LESSON_URL === 'string' ? S.DEFAULT_LESSON_URL : '';
         const LESSONS = S.LESSONS || {};
+        // رابط فيديوهات الدروس على التليجرام (يظهر للطالب اللي رسب).
+        // لتغييره من settings.js ضيف سطر:  VIDEOS_URL: 'https://t.me/...',
+        const VIDEOS_URL = (typeof S.VIDEOS_URL === 'string' && S.VIDEOS_URL) ? S.VIDEOS_URL : 'https://t.me/wertvcx/2968';
 
         async function lockKey() {
             if (!activeExamKey || isTeacher) return null; // المعلم والمعاينة مستثنيين
@@ -1563,7 +1566,7 @@ ${link}`);
         }
         function lessonUrl() {
             const t = activeStudentExam && activeStudentExam.title;
-            const u = (t && LESSONS[t]) || DEFAULT_LESSON_URL;
+            const u = (t && LESSONS[t]) || VIDEOS_URL || DEFAULT_LESSON_URL;
             return /^https?:\/\//i.test(u) ? u : '';
         }
         function startBtn() {
@@ -1603,7 +1606,7 @@ ${link}`);
             box.appendChild(time);
 
             const url = lessonUrl();
-            if (url) {
+            if (url && parent.id !== 'student-result-area') {
                 const a = document.createElement('a');
                 a.href = url;
                 a.target = '_blank';
@@ -1626,6 +1629,46 @@ ${link}`);
             }
             tick();
             ticker = setInterval(tick, 1000);
+        }
+
+        // ===== مستطيل "شاهد الدروس" للطالب اللي رسب =====
+        function removeVideosCard() {
+            const old = document.getElementById('videos-card');
+            if (old && old.parentNode) old.parentNode.removeChild(old);
+        }
+        function showVideosCard() {
+            removeVideosCard();
+            const url = lessonUrl();
+            const cert = document.getElementById('certificate-area');
+            if (!url || !cert || !cert.parentNode) return;
+
+            const a = document.createElement('a');
+            a.id = 'videos-card';
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.className = 'no-print flex items-center gap-4 p-4 bg-amber-50 border-2 border-amber-300 hover:border-amber-500 hover:bg-amber-100 rounded-2xl transition text-right';
+
+            const icon = document.createElement('div');
+            icon.className = 'w-14 h-14 shrink-0 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm';
+            icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>';
+
+            const txt = document.createElement('div');
+            txt.className = 'flex-1 min-w-0 space-y-1';
+            const t1 = document.createElement('div');
+            t1.className = 'text-base font-extrabold text-amber-900';
+            t1.textContent = 'لازم تشاهد الدروس أولاً ثم تعيد الاختبار';
+            const t2 = document.createElement('div');
+            t2.className = 'text-xs sm:text-sm text-amber-800 leading-relaxed';
+            t2.textContent = 'نتيجتك أقل من ' + PASS_PERCENT + '%. افتح الدروس على التليجرام، وشاهدها واسمعها جيداً، ثم عُد لحل الاختبار مرة أخرى.';
+            const t3 = document.createElement('div');
+            t3.className = 'text-xs font-bold text-amber-700';
+            t3.textContent = 'اضغط هنا لفتح الدروس على التليجرام ←';
+            txt.appendChild(t1); txt.appendChild(t2); txt.appendChild(t3);
+
+            a.appendChild(icon);
+            a.appendChild(txt);
+            cert.parentNode.insertBefore(a, cert.nextSibling);
         }
 
         // شاشة الترحيب: عطّل البدء لو لسه في فترة الانتظار
@@ -1660,7 +1703,9 @@ ${link}`);
                 const result = originalSubmit.apply(this, arguments);
                 (async function () {
                     try {
+                        removeVideosCard();
                         if (currentPercent() < PASS_PERCENT) {
+                            showVideosCard();
                             await setWait();
                             const left = await remainingMs();
                             const area = document.getElementById('student-result-area');

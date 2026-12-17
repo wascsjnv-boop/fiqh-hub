@@ -1553,6 +1553,178 @@ function checkIfExamLocked(exam) {
                 
     </script>
     
-    
+    <script>
+window.addEventListener('load', function () {
+    // ============ الإعدادات (عدّل هنا) ============
+    const PASS_PERCENT = 50;   // أقل من النسبة دي = ينتظر ويذاكر
+    const WAIT_HOURS = 24;     // مدة الانتظار بالساعات
+    const DEFAULT_LESSON_URL = 'https://t.me/wertvcx/2930';
+    const LESSONS = {
+        // رابط درس لكل اختبار، اكتب عنوان الاختبار بالظبط:
+        // 'اختبار باب الاستنجاء': 'https://رابط-الدرس'
+    };
+    // ===============================================
+
+    async function lockKey() {
+        if (!activeExamKey || isTeacher) return null; // المعلم والمعاينة مستثنيين
+        return 'examWait_' + (await hashPassword(activeExamKey)).slice(0, 12);
+    }
+    async function remainingMs() {
+        try {
+            const k = await lockKey();
+            if (!k) return 0;
+            const until = parseInt(localStorage.getItem(k), 10);
+            if (!until) return 0;
+            const left = until - Date.now();
+            if (left <= 0) { localStorage.removeItem(k); return 0; }
+            return left;
+        } catch (e) { return 0; }
+    }
+    async function setWait() {
+        try {
+            const k = await lockKey();
+            if (k) localStorage.setItem(k, String(Date.now() + WAIT_HOURS * 3600 * 1000));
+        } catch (e) {}
+    }
+    async function clearWait() {
+        try { const k = await lockKey(); if (k) localStorage.removeItem(k); } catch (e) {}
+    }
+    function currentPercent() {
+        let earned = 0, total = 0;
+        activeStudentExam.questions.forEach(function (q, i) {
+            const pts = parseInt(q.points, 10) || 1;
+            total += pts;
+            if (studentAnswers[i] === q.correctIndex) earned += pts;
+        });
+        return total > 0 ? Math.round(earned / total * 100) : 0;
+    }
+    function fmt(ms) {
+        const s = Math.floor(ms / 1000);
+        const p = function (n) { return String(n).padStart(2, '0'); };
+        return p(Math.floor(s / 3600)) + ':' + p(Math.floor(s % 3600 / 60)) + ':' + p(s % 60);
+    }
+    function lessonUrl() {
+        const t = activeStudentExam && activeStudentExam.title;
+        const u = (t && LESSONS[t]) || DEFAULT_LESSON_URL;
+        return /^https?:\/\//i.test(u) ? u : '';
+    }
+    function startBtn() {
+        return document.querySelector('#student-welcome button[onclick="startStudentExam()"]');
+    }
+    function setStartDisabled(flag) {
+        const b = startBtn();
+        if (!b) return;
+        b.disabled = flag;
+        b.classList.toggle('opacity-50', flag);
+        b.classList.toggle('cursor-not-allowed', flag);
+    }
+
+    // ===== صندوق الانتظار + العدّاد =====
+    let box = null, ticker = null, untilTs = 0;
+    function hideWait() {
+        if (ticker) { clearInterval(ticker); ticker = null; }
+        if (box && box.parentNode) box.parentNode.removeChild(box);
+        box = null;
+    }
+    function showWait(parent, leftMs) {
+        hideWait();
+        untilTs = Date.now() + leftMs;
+        box = document.createElement('div');
+        box.id = 'wait-box';
+        box.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center space-y-3 mt-4';
+
+        const msg = document.createElement('p');
+        msg.className = 'text-sm font-bold text-amber-900 leading-relaxed';
+        msg.textContent = 'نتيجتك أقل من ' + PASS_PERCENT + '%. راجع الدرس جيداً ثم عُد لإعادة الاختبار بعد:';
+
+        const time = document.createElement('div');
+        time.dir = 'ltr';
+        time.className = 'text-2xl font-extrabold text-amber-700';
+        box.appendChild(msg);
+        box.appendChild(time);
+
+        const url = lessonUrl();
+        if (url) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.className = 'inline-block px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold rounded-xl transition';
+            a.textContent = 'افتح الدرس للمراجعة';
+            box.appendChild(a);
+        }
+        parent.appendChild(box);
+
+        function tick() {
+            const left = untilTs - Date.now();
+            if (left <= 0) {
+                hideWait();
+                clearWait();
+                setStartDisabled(false);
+                return;
+            }
+            time.textContent = fmt(left);
+        }
+        tick();
+        ticker = setInterval(tick, 1000);
+    }
+
+    // شاشة الترحيب: عطّل البدء لو لسه في فترة الانتظار
+    async function refreshWelcome() {
+        const left = await remainingMs();
+        const welcome = document.getElementById('student-welcome');
+        if (left > 0 && welcome) {
+            setStartDisabled(true);
+            showWait(welcome, left);
+        } else {
+            hideWait();
+            setStartDisabled(false);
+        }
+    }
+
+    // ===== تغليف دوال الصفحة =====
+    if (typeof window.startStudentExam === 'function') {
+        const originalStart = window.startStudentExam;
+        window.startStudentExam = async function () {
+            if ((await remainingMs()) > 0) {
+                showToast('راجع الدرس أولاً، ولسه ما انتهتش مدة الانتظار', true);
+                refreshWelcome();
+                return;
+            }
+            return originalStart.apply(this, arguments);
+        };
+    }
+
+    if (typeof window.submitStudentExam === 'function') {
+        const originalSubmit = window.submitStudentExam;
+        window.submitStudentExam = function () {
+            const result = originalSubmit.apply(this, arguments);
+            (async function () {
+                try {
+                    if (currentPercent() < PASS_PERCENT) {
+                        await setWait();
+                        const left = await remainingMs();
+                        const area = document.getElementById('student-result-area');
+                        if (left > 0 && area) showWait(area, left);
+                    } else {
+                        await clearWait();
+                    }
+                } catch (e) {}
+            })();
+            return result;
+        };
+    }
+
+    if (typeof window.setupStudentWelcomeScreen === 'function') {
+        const originalSetup = window.setupStudentWelcomeScreen;
+        window.setupStudentWelcomeScreen = function () {
+            const r = originalSetup.apply(this, arguments);
+            refreshWelcome();
+            return r;
+        };
+    }
+    refreshWelcome();
+});
+    </script>
 </body>
 </html>

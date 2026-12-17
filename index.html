@@ -1564,11 +1564,14 @@ function checkIfExamLocked(exam) {
                 
     </script>
     <script>
-(function () {
+
+    </script>
+    <script>
+window.addEventListener('load', function () {
     const LOCK_PERCENT = 80; // أقل من النسبة دي = يتقفل الاختبار على الطالب
 
     async function lockKey() {
-        if (!activeExamKey || isTeacher) return null; // المعاينة والمعلم مستثنيين
+        if (!activeExamKey || isTeacher) return null; // المعلم والمعاينة مستثنيين
         return 'examLock_' + (await hashPassword(activeExamKey)).slice(0, 12);
     }
     async function isLocked() {
@@ -1588,25 +1591,57 @@ function checkIfExamLocked(exam) {
         });
         return total > 0 ? Math.round(earned / total * 100) : 0;
     }
+    const LOCK_TEXT = 'لا يمكنك دخول هذا الاختبار مرة أخرى لأن نتيجتك كانت أقل من ' + LOCK_PERCENT + '%';
 
-    // عند بدء الاختبار: امنع الطالب لو كان مقفول عليه
-    const originalStart = window.startStudentExam;
-    window.startStudentExam = async function () {
-        if (await isLocked()) {
-            showToast("لا يمكنك دخول هذا الاختبار مرة أخرى لأن نتيجتك كانت أقل من " + LOCK_PERCENT + "%", true);
-            return;
+    // تعطيل زر البدء وإظهار رسالة على شاشة الترحيب
+    async function applyLockUI() {
+        if (!(await isLocked())) return;
+        const btn = document.querySelector('#student-welcome button[onclick="startStudentExam()"]');
+        if (btn) { btn.disabled = true; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
+        if (!document.getElementById('lock-msg')) {
+            const p = document.createElement('p');
+            p.id = 'lock-msg';
+            p.className = 'text-sm font-bold text-red-600 text-center mt-3';
+            p.textContent = LOCK_TEXT;
+            (btn ? btn.parentNode : document.getElementById('student-welcome')).appendChild(p);
         }
-        return originalStart.apply(this, arguments);
-    };
+    }
 
-    // عند التسليم: اقفل الاختبار لو النسبة أقل من الحد
-    const originalSubmit = window.submitStudentExam;
-    window.submitStudentExam = function () {
-        const result = originalSubmit.apply(this, arguments);
-        try { if (currentPercent() < LOCK_PERCENT) lockExam(); } catch (e) {}
-        return result;
-    };
-})();
-    </script>
+    if (typeof window.startStudentExam === 'function') {
+        const originalStart = window.startStudentExam;
+        window.startStudentExam = async function () {
+            if (await isLocked()) { showToast(LOCK_TEXT, true); applyLockUI(); return; }
+            return originalStart.apply(this, arguments);
+        };
+    }
+
+    if (typeof window.submitStudentExam === 'function') {
+        const originalSubmit = window.submitStudentExam;
+        window.submitStudentExam = function () {
+            const result = originalSubmit.apply(this, arguments);
+            try { if (currentPercent() < LOCK_PERCENT) lockExam(); } catch (e) {}
+            return result;
+        };
+    }
+
+    if (typeof window.retakeExam === 'function') {
+        const originalRetake = window.retakeExam;
+        window.retakeExam = async function () {
+            if (await isLocked()) { showToast(LOCK_TEXT, true); return; }
+            return originalRetake.apply(this, arguments);
+        };
+    }
+
+    if (typeof window.setupStudentWelcomeScreen === 'function') {
+        const originalSetup = window.setupStudentWelcomeScreen;
+        window.setupStudentWelcomeScreen = function () {
+            const r = originalSetup.apply(this, arguments);
+            applyLockUI();
+            return r;
+        };
+    }
+    applyLockUI();
+});
+            </script>
 </body>
 </html>

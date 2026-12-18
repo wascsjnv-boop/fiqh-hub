@@ -317,7 +317,12 @@
                 <div id="results-empty" class="text-center text-sm text-slate-500 py-6">اضغط «تحديث النتائج» لعرض من دخل الاختبار ودرجاته.</div>
 
                 <div id="results-body" class="hidden space-y-4">
-                    <select id="results-exam-select" onchange="renderResults()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold outline-none focus:border-brand-500"></select>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <select id="results-exam-select" onchange="renderResults()" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold outline-none focus:border-brand-500"></select>
+                        <button type="button" onclick="deleteAllResultsForExam()" class="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-sm font-bold rounded-xl transition flex items-center justify-center gap-2">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i> مسح كل طلاب هذا الاختبار
+                        </button>
+                    </div>
                     <div id="results-stats" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
                     <div class="overflow-x-auto border border-slate-200 rounded-xl">
                         <table class="w-full text-sm text-right">
@@ -328,6 +333,7 @@
                                     <th class="px-3 py-2.5 font-bold">الدرجة</th>
                                     <th class="px-3 py-2.5 font-bold">النسبة</th>
                                     <th class="px-3 py-2.5 font-bold">الحالة</th>
+                                    <th class="px-3 py-2.5 font-bold text-center">إجراءات</th>
                                 </tr>
                             </thead>
                             <tbody id="results-rows" class="divide-y divide-slate-100"></tbody>
@@ -609,7 +615,8 @@
                 await window.fbSaveAttempt({ examId, examTitle: activeStudentExam.title, attemptId: currentAttemptId, ...payload });
             } catch (e) {
                 console.warn(e);
-                if (!silent) showToast("تعذّر إرسال نتيجتك للمعلم. تأكد من الاتصال بالإنترنت.", true);
+                const c = (e && (e.code || e.message)) || 'unknown';
+                if (!silent) showToast("تعذّر إرسال نتيجتك للمعلم [" + c + "]", true);
             }
         }
         // تسجيل دخول الطالب أول ما يبدأ الاختبار
@@ -638,7 +645,7 @@
                 } else if (code.includes('permission-denied')) {
                     showToast("قواعد Firestore ترفض القراءة. راجع الـ Rules.", true);
                 } else {
-                    showToast("تعذّر جلب النتائج. تأكد من الاتصال بالإنترنت.", true);
+                    showToast("تعذّر جلب النتائج [" + (code || (e && e.message) || 'unknown') + "]", true);
                 }
                 return;
             }
@@ -685,14 +692,102 @@
                 const badge = inProgress
                     ? '<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">جاري الاختبار</span>'
                     : `<span class="text-xs font-bold px-2 py-0.5 rounded-full ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">${ok ? 'ناجح' : 'راسب'}</span>`;
+                const sid = escapeHtml(r._id || '');
+                const subTime = r.time ? new Date(r.time) : null;
+                const subWhen = subTime && !isNaN(subTime) ? subTime.toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+                const detail = (label, val) => `<div class="bg-white border border-slate-200 rounded-lg px-3 py-2"><div class="text-xs text-slate-500">${label}</div><div class="font-bold text-slate-800">${val}</div></div>`;
                 return `<tr>
                     <td class="px-3 py-2.5 font-semibold text-slate-800">${escapeHtml(r.name)}</td>
                     <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(when)}</td>
                     <td class="px-3 py-2.5">${inProgress ? '—' : escapeHtml(r.score) + ' / ' + escapeHtml(r.total)}</td>
                     <td class="px-3 py-2.5 font-bold">${inProgress ? '—' : pct + '%'}</td>
                     <td class="px-3 py-2.5">${badge}</td>
+                    <td class="px-3 py-2.5">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button type="button" onclick="toggleResultDetails('${sid}')" title="التفاصيل" aria-label="التفاصيل" class="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition"><i data-lucide="info" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="deleteStudentResult('${sid}')" title="حذف الطالب" aria-label="حذف الطالب" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>
+                </tr>
+                <tr id="details-${sid}" class="hidden bg-slate-50">
+                    <td colspan="6" class="px-3 py-3">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
+                            ${detail('وقت الدخول', escapeHtml(when || '—'))}
+                            ${detail('وقت التسليم', escapeHtml(subWhen))}
+                            ${detail('الإجابات الصحيحة', inProgress ? '—' : escapeHtml(r.correct) + ' من ' + escapeHtml(r.count))}
+                            ${detail('طريقة التسليم', inProgress ? '—' : (r.auto ? 'تلقائي (انتهى الوقت)' : 'يدوي'))}
+                        </div>
+                    </td>
                 </tr>`;
             }).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function toggleResultDetails(id) {
+            const el = document.getElementById('details-' + id);
+            if (el) el.classList.toggle('hidden');
+        }
+
+        async function deleteResultsByIds(ids) {
+            let pw = '';
+            try { pw = sessionStorage.getItem('teacherPw') || ''; } catch (e) {}
+            if (!pw) { showToast("سجّل الدخول بكلمة السر من جديد", true); openLogin(); return false; }
+            try {
+                await window.fbReady;
+                await window.fbDeleteResults(pw, ids);
+            } catch (e) {
+                console.warn(e);
+                const code = (e && e.code) || '';
+                if (code.includes('permission-denied')) {
+                    showToast("قواعد Firestore ترفض الحذف. لازم تسمح للمعلم بالحذف في الـ Rules.", true);
+                } else {
+                    showToast("تعذّر الحذف [" + (code || (e && e.message) || 'unknown') + "]", true);
+                }
+                return false;
+            }
+            allResults = allResults.filter(r => !ids.includes(r._id));
+            return true;
+        }
+
+        function refreshAfterDelete() {
+            const select = document.getElementById('results-exam-select');
+            const prev = select.value;
+            const exams = {};
+            allResults.forEach(r => { exams[r.examId] = r.title; });
+            const ids = Object.keys(exams);
+            if (ids.length === 0) {
+                document.getElementById('results-body').classList.add('hidden');
+                document.getElementById('results-empty').classList.remove('hidden');
+                document.getElementById('results-empty').textContent = "لا توجد نتائج. تم مسح كل الطلاب.";
+                return;
+            }
+            select.innerHTML = ids.map(id => {
+                const n = allResults.filter(r => r.examId === id).length;
+                return `<option value="${escapeHtml(id)}">${escapeHtml(exams[id])} (${n})</option>`;
+            }).join('');
+            if (ids.includes(prev)) select.value = prev;
+            renderResults();
+        }
+
+        async function deleteStudentResult(id) {
+            const r = allResults.find(x => x._id === id);
+            if (!r) return;
+            if (!confirm('هتمسح الطالب «' + (r.name || '') + '» ونتيجته نهائياً، وكأنه ما دخلش الاختبار.\nمتأكد؟')) return;
+            if (await deleteResultsByIds([id])) {
+                refreshAfterDelete();
+                showToast("تم حذف الطالب");
+            }
+        }
+
+        async function deleteAllResultsForExam() {
+            const examId = document.getElementById('results-exam-select').value;
+            const ids = allResults.filter(r => r.examId === examId).map(r => r._id);
+            if (!ids.length) return;
+            if (!confirm('هتمسح كل الطلاب (' + ids.length + ') اللي دخلوا هذا الاختبار ونتائجهم نهائياً.\nمتأكد؟')) return;
+            if (await deleteResultsByIds(ids)) {
+                refreshAfterDelete();
+                showToast("تم مسح " + ids.length + " طالب");
+            }
         }
 
         function openLogin() {
@@ -2002,7 +2097,7 @@ ${link}`);
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, collection, getDocs, limit, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, collection, getDocs, limit, query, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDfE1bJZJamqW4p7kKoOvW13qEY3XudHFw",
@@ -2060,7 +2155,15 @@ ${link}`);
                 await signInWithEmailAndPassword(auth, TEACHER_EMAIL, pw);
             }
             const snap = await getDocs(query(collection(db, 'results'), limit(3000)));
-            return snap.docs.map(d => d.data());
+            return snap.docs.map(d => ({ ...d.data(), _id: d.id }));
+        };
+
+        window.fbDeleteResults = async function (pw, ids) {
+            const cur = auth.currentUser;
+            if (!cur || cur.email !== TEACHER_EMAIL) {
+                await signInWithEmailAndPassword(auth, TEACHER_EMAIL, pw);
+            }
+            await Promise.all(ids.map(id => deleteDoc(doc(db, 'results', id))));
         };
 
         window.fbSignOut = function () { return signOut(auth).catch(() => {}); };

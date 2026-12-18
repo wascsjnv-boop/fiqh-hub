@@ -70,8 +70,12 @@
         .rg-gold { filter: drop-shadow(0 0 10px #fde047); font-size: 2.8rem; }
         .rg-pop { position: absolute; font-weight: 800; font-size: 1.4rem; color: #fde047; pointer-events: none; animation: rg-pop .7s ease-out forwards; z-index: 15; }
         .rg-conf { position: absolute; top: -30px; font-size: 1.6rem; pointer-events: none; animation: rg-fall 2.6s ease-in forwards; z-index: 5; }
-        @keyframes rg-fall { to { transform: translateY(23rem); } }
+        @keyframes rg-fall { to { transform: translateY(var(--fall, 23rem)); } }
         @keyframes rg-pop { to { transform: translateY(-45px) scale(1.4); opacity: 0; } }
+        .sm-pad { opacity: .55; transition: opacity .12s, transform .12s, box-shadow .12s; border: 0; border-radius: 1.25rem; aspect-ratio: 1/1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .sm-lit { opacity: 1; transform: scale(1.05); box-shadow: 0 0 34px 6px rgba(255,255,255,.75); }
+        @keyframes mr-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+        .mr-shake { animation: mr-shake .35s; }
         /* شريط تمرير أنيق */
         ::-webkit-scrollbar {
             width: 8px;
@@ -499,6 +503,58 @@
                     </div>
                 </div>
 
+                <!-- ركن الألعاب: يظهر للطالب الناجح فقط -->
+                <div id="games-hub" class="hidden no-print">
+                    <button type="button" onclick="toggleGamesHub()" class="w-full bg-gradient-to-l from-fuchsia-600 via-indigo-600 to-sky-600 hover:brightness-110 text-white rounded-2xl p-5 shadow-lg flex items-center justify-between gap-3 transition">
+                        <span class="flex items-center gap-3">
+                            <span class="text-5xl">🎮</span>
+                            <span class="text-right">
+                                <span class="block text-xl sm:text-2xl font-extrabold">ركن الألعاب</span>
+                                <span class="block text-sm text-indigo-100">مكافأتك على النجاح! اضغط للدخول 🎉</span>
+                            </span>
+                        </span>
+                        <span id="games-hub-arrow" class="text-2xl font-bold">▼</span>
+                    </button>
+                    <div id="games-grid-wrap" class="hidden pt-3">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <button type="button" onclick="openGame(1)" class="bg-white hover:bg-slate-50 border-2 border-amber-300 rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition active:scale-95">
+                            <div class="text-4xl mb-1">🌟</div>
+                            <div class="font-extrabold text-slate-800 text-sm sm:text-base">صائد النجوم</div>
+                            <div class="text-xs text-slate-500 mt-0.5">سرعة وتركيز</div>
+                        </button>
+                        <button type="button" onclick="openGame(2)" class="bg-white hover:bg-slate-50 border-2 border-indigo-300 rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition active:scale-95">
+                            <div class="text-4xl mb-1">🚀</div>
+                            <div class="font-extrabold text-slate-800 text-sm sm:text-base">الصاروخ الطائر</div>
+                            <div class="text-xs text-slate-500 mt-0.5">طيران وحماس</div>
+                        </button>
+                        <button type="button" onclick="openGame(3)" class="bg-white hover:bg-slate-50 border-2 border-emerald-300 rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition active:scale-95">
+                            <div class="text-4xl mb-1">🧠</div>
+                            <div class="font-extrabold text-slate-800 text-sm sm:text-base">تحدي العقل</div>
+                            <div class="text-xs text-slate-500 mt-0.5">ألغاز ومنطق</div>
+                        </button>
+                        <button type="button" onclick="openGame(4)" class="bg-white hover:bg-slate-50 border-2 border-pink-300 rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition active:scale-95">
+                            <div class="text-4xl mb-1">🎨</div>
+                            <div class="font-extrabold text-slate-800 text-sm sm:text-base">ذاكرة الألوان</div>
+                            <div class="text-xs text-slate-500 mt-0.5">قوّي ذاكرتك</div>
+                        </button>
+                        <button type="button" onclick="openGame(5)" class="bg-white hover:bg-slate-50 border-2 border-orange-300 rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition active:scale-95">
+                            <div class="text-4xl mb-1">➗</div>
+                            <div class="font-extrabold text-slate-800 text-sm sm:text-base">سباق الحساب</div>
+                            <div class="text-xs text-slate-500 mt-0.5">سرعة بديهة</div>
+                        </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- شاشة اللعبة (ملء الشاشة) -->
+                <div id="game-fs" class="hidden fixed inset-0 flex flex-col bg-slate-100 no-print" style="z-index:60">
+                    <div class="bg-white border-b border-slate-200 px-3 py-2.5 flex items-center justify-between gap-3 shadow-sm">
+                        <button type="button" onclick="closeGame()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold flex items-center gap-1.5">→ رجوع</button>
+                        <div id="game-fs-title" class="font-extrabold text-slate-800 text-base"></div>
+                        <button type="button" onclick="closeGame()" aria-label="إغلاق" class="w-9 h-9 rounded-full bg-red-50 hover:bg-red-100 text-red-600 font-extrabold text-lg">✕</button>
+                    </div>
+                    <div id="game-fs-body" class="flex-1 overflow-y-auto p-3">
+                        <div class="max-w-md mx-auto">
                 <!-- مكافأة النجاح: لعبة تظهر فقط للطالب اللي نجح -->
                 <div id="reward-game" class="hidden no-print bg-gradient-to-l from-amber-50 to-pink-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-6 space-y-4 text-center">
                     <div class="space-y-1">
@@ -510,7 +566,7 @@
                         <span class="bg-white/80 px-3 py-1.5 rounded-xl border border-amber-200">⭐ <span id="rg-score">0</span></span>
                         <span class="bg-white/80 px-3 py-1.5 rounded-xl border border-amber-200">🔥 <span id="rg-combo">0</span></span>
                     </div>
-                    <div id="rg-arena" dir="ltr" class="relative h-80 rounded-2xl overflow-hidden bg-gradient-to-b from-indigo-900 via-indigo-700 to-purple-600 select-none shadow-inner" style="touch-action:manipulation">
+                    <div id="rg-arena" dir="ltr" class="relative rounded-2xl overflow-hidden bg-gradient-to-b from-indigo-900 via-indigo-700 to-purple-600 select-none shadow-inner" style="touch-action:manipulation;height:calc(100dvh - 270px);min-height:280px;max-height:680px">
                         <div id="rg-cheer" class="absolute top-3 inset-x-0 text-center text-2xl font-extrabold text-yellow-300 pointer-events-none z-20 opacity-0 transition-opacity duration-300"></div>
                         <div id="rg-overlay" dir="rtl" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-white text-center p-4"></div>
                     </div>
@@ -526,8 +582,8 @@
                     <div class="flex items-center justify-center gap-3 text-sm font-bold text-slate-700">
                         <span class="bg-white/80 px-3 py-1.5 rounded-xl border border-indigo-200">🏆 أفضل نتيجة: <strong id="fb-best" class="text-indigo-700">0</strong></span>
                     </div>
-                    <div id="fb-wrap" class="relative max-w-sm mx-auto rounded-2xl overflow-hidden shadow-lg select-none" style="touch-action:manipulation">
-                        <canvas id="fb-canvas" class="block w-full" style="aspect-ratio:3/4"></canvas>
+                    <div id="fb-wrap" class="relative w-fit mx-auto rounded-2xl overflow-hidden shadow-lg select-none" style="touch-action:manipulation">
+                        <canvas id="fb-canvas" class="block mx-auto" style="aspect-ratio:3/4;height:min(calc(100dvh - 230px),calc((100vw - 56px) * 4 / 3));width:auto;max-width:100%"></canvas>
                         <div id="fb-overlay" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-white text-center p-4 bg-slate-900/40"></div>
                     </div>
                 </div>
@@ -539,6 +595,27 @@
                         <p class="text-sm text-emerald-900/80">ألغاز وأرقام ومنطق عشان تشغّل دماغك. 8 أسئلة في كل مرة، وكل مرة بألغاز مختلفة!</p>
                     </div>
                     <div id="bq-root" class="relative max-w-md mx-auto bg-white rounded-2xl border border-emerald-200 shadow-sm p-4 sm:p-5 overflow-hidden text-right"></div>
+                </div>
+
+                <!-- لعبة 4: ذاكرة الألوان -->
+                <div id="reward-game4" class="hidden no-print bg-gradient-to-l from-pink-50 to-orange-50 border-2 border-pink-300 rounded-2xl p-4 sm:p-6 space-y-4 text-center">
+                    <div class="space-y-1">
+                        <h3 class="text-xl sm:text-2xl font-extrabold text-pink-800">🎨 ذاكرة الألوان</h3>
+                        <p class="text-sm text-pink-900/80">شوف ترتيب الألوان والأصوات وكرّره بالظبط. كل دور بيزيد لون جديد!</p>
+                    </div>
+                    <div id="sm-root" class="max-w-xs mx-auto"></div>
+                </div>
+
+                <!-- لعبة 5: سباق الحساب -->
+                <div id="reward-game5" class="hidden no-print bg-gradient-to-l from-yellow-50 to-orange-50 border-2 border-orange-300 rounded-2xl p-4 sm:p-6 space-y-4 text-center">
+                    <div class="space-y-1">
+                        <h3 class="text-xl sm:text-2xl font-extrabold text-orange-800">➗ سباق الحساب</h3>
+                        <p class="text-sm text-orange-900/80">حُل أكبر عدد من المسائل في 45 ثانية. كل إجابة صح ورا بعض بتضاعف نقاطك، والغلطة بتاخد ثانيتين من وقتك!</p>
+                    </div>
+                    <div id="mr-root" class="relative max-w-md mx-auto bg-white rounded-2xl border border-orange-200 shadow-sm p-4 sm:p-5 overflow-hidden"></div>
+                </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- أزرار الإجراءات بعد النتيجة -->
@@ -1596,10 +1673,10 @@ ${link}`);
 
             document.getElementById('student-quiz-area').classList.add('hidden');
             document.getElementById('student-result-area').classList.remove('hidden');
-            document.getElementById('reward-game').classList.toggle('hidden', !passed);
-            document.getElementById('reward-game2').classList.toggle('hidden', !passed);
-            document.getElementById('reward-game3').classList.toggle('hidden', !passed);
-            if (passed) { initRewardGame(); initRocketGame(); initBrainGame(); } else { stopRewardGame(); stopRocketGame(); }
+            closeGame();
+            document.getElementById('games-hub').classList.toggle('hidden', !passed);
+            document.getElementById('games-grid-wrap').classList.add('hidden');
+            document.getElementById('games-hub-arrow').textContent = '▼';
             lucide.createIcons();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -1634,6 +1711,7 @@ ${link}`);
 
         function startRewardGame() {
             const arena = document.getElementById('rg-arena');
+            arena.style.setProperty('--fall', (arena.clientHeight + 90) + 'px');
             arena.querySelectorAll('.rg-item, .rg-pop, .rg-conf').forEach(n => n.remove());
             document.getElementById('rg-overlay').classList.add('hidden');
             rg.running = true; rg.score = 0; rg.combo = 0; rg.time = RG_DURATION; rg.start = Date.now();
@@ -2074,12 +2152,321 @@ ${link}`);
             }
         }
 
+        // ==========================================
+        // لعبة المكافأة 4: ذاكرة الألوان
+        // ==========================================
+        const SM_COLORS = ['#22c55e', '#ef4444', '#eab308', '#3b82f6'];
+        const SM_FREQ = [261.6, 329.6, 392, 523.3];
+        const sm = { seq: [], pos: 0, state: 'idle', level: 0, timers: [], audio: null };
+
+        function smBest() { try { return Number(localStorage.getItem('smBest')) || 0; } catch (e) { return 0; } }
+        function smSaveBest(v) { try { localStorage.setItem('smBest', String(v)); } catch (e) {} }
+        function smTimer(fn, ms) { sm.timers.push(setTimeout(fn, ms)); }
+        function smStop() { sm.timers.forEach(clearTimeout); sm.timers = []; sm.state = 'idle'; }
+        function smTone(i, ms) {
+            try {
+                sm.audio = sm.audio || new (window.AudioContext || window.webkitAudioContext)();
+                if (sm.audio.state === 'suspended') sm.audio.resume();
+                const o = sm.audio.createOscillator(), g = sm.audio.createGain(), t = sm.audio.currentTime;
+                o.type = 'sine'; o.frequency.value = SM_FREQ[i];
+                g.gain.setValueAtTime(0.25, t);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+                o.connect(g); g.connect(sm.audio.destination);
+                o.start(t); o.stop(t + ms / 1000);
+            } catch (e) {}
+        }
+        function smStatus(t) { const el = document.getElementById('sm-status'); if (el) el.textContent = t; }
+        function smFlash(i, ms) {
+            const pad = document.querySelector('#sm-root .sm-pad[data-i="' + i + '"]');
+            if (!pad) return;
+            pad.classList.add('sm-lit');
+            smTone(i, ms);
+            smTimer(() => pad.classList.remove('sm-lit'), ms);
+        }
+
+        function initSimonGame() {
+            smStop();
+            document.getElementById('sm-root').innerHTML = `
+                <div class="bg-white rounded-2xl border border-pink-200 shadow-sm p-5 space-y-3 text-center">
+                    <div class="text-6xl">🎨</div>
+                    <div class="text-2xl font-extrabold text-slate-800">جاهز تختبر ذاكرتك؟</div>
+                    <p class="text-sm text-slate-600">هتشوف ألوان بتنور بترتيب معيّن مع صوت. كرّر نفس الترتيب بالظبط! وكل دور بيزيد لون.</p>
+                    <p class="text-xs text-slate-500">أفضل مستوى لك: <strong class="text-pink-700">${smBest()}</strong></p>
+                    <button type="button" onclick="smStart()" class="px-8 py-3 bg-pink-600 hover:bg-pink-700 text-white font-extrabold text-lg rounded-2xl shadow-md transition">يلا نبدأ! 🎯</button>
+                </div>`;
+        }
+
+        function smStart() {
+            smStop();
+            sm.seq = []; sm.level = 0;
+            document.getElementById('sm-root').innerHTML = `
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between text-sm font-bold text-slate-700">
+                        <span class="bg-white/80 px-3 py-1.5 rounded-xl border border-pink-200">المستوى: <span id="sm-level" class="text-pink-700">1</span></span>
+                        <span class="bg-white/80 px-3 py-1.5 rounded-xl border border-pink-200">🏆 ${smBest()}</span>
+                    </div>
+                    <div id="sm-status" class="h-7 font-extrabold text-slate-800 text-lg"></div>
+                    <div class="grid grid-cols-2 gap-3">
+                        ${SM_COLORS.map((c, i) => `<button type="button" class="sm-pad" data-i="${i}" style="background:${c}" onpointerdown="smTap(${i})" aria-label="لون ${i + 1}"></button>`).join('')}
+                    </div>
+                </div>`;
+            smTimer(smNextRound, 500);
+        }
+
+        function smNextRound() {
+            sm.seq.push(Math.floor(Math.random() * 4));
+            sm.level = sm.seq.length;
+            const lv = document.getElementById('sm-level'); if (lv) lv.textContent = sm.level;
+            sm.state = 'show';
+            smStatus('👀 ركّز في الترتيب...');
+            const gap = Math.max(330, 720 - sm.level * 32);
+            sm.seq.forEach((v, k) => smTimer(() => smFlash(v, gap * 0.6), 700 + k * gap));
+            smTimer(() => { sm.state = 'input'; sm.pos = 0; smStatus('🎯 دورك!'); }, 700 + sm.seq.length * gap);
+        }
+
+        function smTap(i) {
+            if (sm.state !== 'input') return;
+            smFlash(i, 220);
+            if (sm.seq[sm.pos] === i) {
+                sm.pos++;
+                if (sm.pos === sm.seq.length) {
+                    sm.state = 'wait';
+                    const cheers = { 3: 'حلو! 👏', 5: 'ذاكرة قوية! 🔥', 8: 'مذهل! 🤩', 10: 'ذاكرة خرافية! 👑', 13: 'أسطورة! 🏆' };
+                    smStatus(cheers[sm.level] || 'برافو! ✅');
+                    smTimer(smNextRound, 1000);
+                }
+            } else {
+                sm.state = 'over';
+                try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
+                smStatus('❌ غلطة!');
+                smTimer(smEnd, 800);
+            }
+        }
+
+        function smEnd() {
+            const reached = Math.max(0, sm.level - 1);
+            const prev = smBest();
+            const isRecord = reached > prev;
+            if (isRecord) smSaveBest(reached);
+            let msg = 'بداية حلوة! جرّب تاني 💪';
+            if (reached >= 12) msg = 'ذاكرة أسطورية! 👑';
+            else if (reached >= 8) msg = 'ذاكرة قوية جداً! 🤩';
+            else if (reached >= 5) msg = 'أداء رائع! 🌟';
+            else if (reached >= 3) msg = 'كويس! كمّل 👍';
+            document.getElementById('sm-root').innerHTML = `
+                <div class="bg-white rounded-2xl border border-pink-200 shadow-sm p-5 space-y-3 text-center relative overflow-hidden">
+                    <div class="text-6xl">${isRecord ? '🏆' : '🎉'}</div>
+                    <div class="text-2xl font-extrabold text-slate-800">وصلت للمستوى ${reached}</div>
+                    <div class="text-base font-bold text-pink-700">${msg}</div>
+                    ${isRecord ? '<div class="inline-block text-sm font-bold bg-yellow-300 text-slate-900 px-3 py-1 rounded-full">رقم قياسي جديد! 🔥</div>' : ''}
+                    <div><button type="button" onclick="smStart()" class="px-8 py-3 bg-pink-600 hover:bg-pink-700 text-white font-extrabold text-lg rounded-2xl shadow-md transition">العب تاني 🔁</button></div>
+                </div>`;
+        }
+
+        // ==========================================
+        // لعبة المكافأة 5: سباق الحساب
+        // ==========================================
+        const MR_TIME = 45;
+        const mr = { running: false, score: 0, time: MR_TIME, streak: 0, bestStreak: 0, solved: 0, cur: null, timer: 0, lock: false, cheerT: 0 };
+
+        function mrBest() { try { return Number(localStorage.getItem('mrBest')) || 0; } catch (e) { return 0; } }
+        function mrSaveBest(v) { try { localStorage.setItem('mrBest', String(v)); } catch (e) {} }
+        function mrStop() { mr.running = false; clearInterval(mr.timer); clearTimeout(mr.cheerT); }
+
+        function initMathRush() {
+            mrStop();
+            document.getElementById('mr-root').innerHTML = `
+                <div class="text-center space-y-3 py-2">
+                    <div class="text-6xl">➗</div>
+                    <div class="text-2xl font-extrabold text-slate-800">جاهز للسباق؟</div>
+                    <p class="text-sm text-slate-600">45 ثانية. كل إجابة صح = 10 نقاط، والنقاط بتتضاعف مع التتابع. الغلطة بتخصم ثانيتين!</p>
+                    <p class="text-xs text-slate-500">أفضل نتيجة لك: <strong class="text-orange-700">${mrBest()}</strong> نقطة</p>
+                    <button type="button" onclick="mrStart()" class="px-8 py-3 bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-lg rounded-2xl shadow-md transition">ابدأ السباق! 🏁</button>
+                </div>`;
+        }
+
+        function mrR(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+        function mrGen() {
+            const lvl = Math.min(3, Math.floor(mr.solved / 5));
+            let text, ans, a, b, c;
+            const addSub = (lo, hi) => {
+                a = mrR(lo, hi); b = mrR(lo, hi);
+                if (Math.random() < 0.5) { text = a + ' + ' + b; ans = a + b; }
+                else { if (a < b) [a, b] = [b, a]; text = a + ' − ' + b; ans = a - b; }
+            };
+            const mul = (x1, x2, y1, y2) => { a = mrR(x1, x2); b = mrR(y1, y2); text = a + ' × ' + b; ans = a * b; };
+            if (lvl === 0) addSub(1, 20);
+            else if (lvl === 1) { if (Math.random() < 0.6) addSub(8, 50); else mul(2, 6, 2, 9); }
+            else if (lvl === 2) { if (Math.random() < 0.6) mul(2, 12, 2, 12); else addSub(20, 100); }
+            else {
+                a = mrR(2, 9); b = mrR(2, 9); c = mrR(1, Math.min(20, a * b));
+                if (Math.random() < 0.5) { text = a + ' × ' + b + ' + ' + c; ans = a * b + c; }
+                else { text = a + ' × ' + b + ' − ' + c; ans = a * b - c; }
+            }
+            const set = new Set([ans]);
+            const offs = bqShuffle([1, 2, 3, 5, 10, -1, -2, -3, -5, -10]);
+            for (const o of offs) { if (set.size >= 4) break; if (ans + o >= 0) set.add(ans + o); }
+            return { text, ans, opts: bqShuffle([...set]) };
+        }
+
+        function mrUpdate() {
+            const mult = mr.streak >= 10 ? 3 : mr.streak >= 5 ? 2 : 1;
+            document.getElementById('mr-time').textContent = Math.max(0, Math.ceil(mr.time));
+            document.getElementById('mr-score').textContent = mr.score;
+            document.getElementById('mr-mult').textContent = '×' + mult + ' 🔥' + mr.streak;
+            const bar = document.getElementById('mr-bar');
+            bar.style.width = Math.max(0, (mr.time / MR_TIME) * 100) + '%';
+            bar.className = 'h-full transition-all ' + (mr.time <= 10 ? 'bg-red-500' : 'bg-orange-500');
+        }
+        function mrCheer(t) {
+            const el = document.getElementById('mr-cheer'); if (!el) return;
+            el.textContent = t; clearTimeout(mr.cheerT);
+            mr.cheerT = setTimeout(() => { el.textContent = ''; }, 1000);
+        }
+
+        function mrStart() {
+            mrStop();
+            mr.running = true; mr.score = 0; mr.time = MR_TIME; mr.streak = 0; mr.bestStreak = 0; mr.solved = 0; mr.lock = false;
+            document.getElementById('mr-root').innerHTML = `
+                <div id="mr-board" class="space-y-3">
+                    <div class="w-full bg-slate-200 h-3 rounded-full overflow-hidden"><div id="mr-bar" class="bg-orange-500 h-full" style="width:100%"></div></div>
+                    <div class="flex items-center justify-between text-sm font-bold text-slate-700">
+                        <span>⏱️ <span id="mr-time">${MR_TIME}</span></span>
+                        <span>⭐ <span id="mr-score">0</span></span>
+                        <span id="mr-mult" class="text-orange-600">×1 🔥0</span>
+                    </div>
+                    <div id="mr-cheer" class="h-7 text-center font-extrabold text-orange-600 text-lg"></div>
+                    <div id="mr-q" dir="ltr" class="text-center text-4xl sm:text-5xl font-extrabold text-slate-800 py-3"></div>
+                    <div id="mr-opts" class="grid grid-cols-2 gap-3"></div>
+                </div>`;
+            mrShowQ();
+            mr.timer = setInterval(() => {
+                mr.time -= 0.1;
+                if (mr.time <= 0) { mr.time = 0; mrUpdate(); mrEnd(); return; }
+                mrUpdate();
+            }, 100);
+        }
+
+        function mrShowQ() {
+            mr.cur = mrGen(); mr.lock = false;
+            document.getElementById('mr-q').textContent = mr.cur.text + ' = ؟';
+            document.getElementById('mr-opts').innerHTML = mr.cur.opts.map((o, i) =>
+                `<button type="button" onclick="mrPick(${i})" class="mr-opt py-4 rounded-2xl border-2 border-orange-200 bg-orange-50 hover:bg-orange-100 text-2xl font-extrabold text-slate-800 transition active:scale-95">${o}</button>`).join('');
+            mrUpdate();
+        }
+
+        function mrPick(i) {
+            if (!mr.running || mr.lock) return;
+            mr.lock = true;
+            const btns = document.querySelectorAll('#mr-opts .mr-opt');
+            if (mr.cur.opts[i] === mr.cur.ans) {
+                mr.streak++; mr.solved++;
+                if (mr.streak > mr.bestStreak) mr.bestStreak = mr.streak;
+                const mult = mr.streak >= 10 ? 3 : mr.streak >= 5 ? 2 : 1;
+                mr.score += 10 * mult;
+                btns[i].className = 'mr-opt py-4 rounded-2xl border-2 border-emerald-500 bg-emerald-100 text-2xl font-extrabold text-emerald-800';
+                if (mr.streak === 5) mrCheer('ضعف النقاط ×2 🔥');
+                else if (mr.streak === 10) mrCheer('×3 أسطورة! 👑');
+                else if (mr.solved === 5 || mr.solved === 10 || mr.solved === 15) mrCheer('المسائل بقت أصعب! 💪');
+                else mrCheer('+' + (10 * mult));
+                mrUpdate();
+                setTimeout(() => { if (mr.running) mrShowQ(); }, 180);
+            } else {
+                mr.streak = 0;
+                mr.time = Math.max(0, mr.time - 2);
+                btns[i].className = 'mr-opt py-4 rounded-2xl border-2 border-red-400 bg-red-50 text-2xl font-extrabold text-red-700';
+                btns.forEach((b, k) => { if (mr.cur.opts[k] === mr.cur.ans) b.className = 'mr-opt py-4 rounded-2xl border-2 border-emerald-500 bg-emerald-100 text-2xl font-extrabold text-emerald-800'; });
+                mrCheer('−2 ثانية ⏳');
+                const root = document.getElementById('mr-root');
+                root.classList.add('mr-shake'); setTimeout(() => root.classList.remove('mr-shake'), 350);
+                try { navigator.vibrate && navigator.vibrate(120); } catch (e) {}
+                mrUpdate();
+                if (mr.time <= 0) { mrEnd(); return; }
+                setTimeout(() => { if (mr.running) mrShowQ(); }, 600);
+            }
+        }
+
+        function mrEnd() {
+            if (!mr.running) return;
+            mrStop();
+            const prev = mrBest();
+            const isRecord = mr.score > prev;
+            if (isRecord) mrSaveBest(mr.score);
+            let msg = 'بداية حلوة! جرّب تاني وهتكسر الرقم 💪';
+            if (mr.score >= 300) msg = 'أسطورة الحساب! 👑';
+            else if (mr.score >= 180) msg = 'عبقري! سرعة بديهة خرافية 🤩';
+            else if (mr.score >= 80) msg = 'ممتاز! أداء جميل جداً 🌟';
+            const root = document.getElementById('mr-root');
+            root.innerHTML = `
+                <div class="text-center space-y-3 py-2">
+                    <div class="text-6xl">${isRecord ? '🏆' : '🎉'}</div>
+                    <div class="text-3xl font-extrabold text-slate-800">${mr.score} نقطة</div>
+                    <div class="text-sm font-bold text-slate-600">حليت ${mr.solved} مسألة • أطول تتابع ${mr.bestStreak} 🔥</div>
+                    <div class="text-base font-bold text-orange-700">${msg}</div>
+                    ${isRecord ? '<div class="inline-block text-sm font-bold bg-yellow-300 text-slate-900 px-3 py-1 rounded-full">رقم قياسي جديد! 🔥</div>' : ''}
+                    <div><button type="button" onclick="mrStart()" class="px-8 py-3 bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-lg rounded-2xl shadow-md transition">العب تاني 🔁</button></div>
+                </div>`;
+            if (mr.score >= 80) {
+                const icons = ['🎉', '⭐', '🎊', '🌟', '✨', '🏆'];
+                for (let i = 0; i < 22; i++) {
+                    const cf = document.createElement('div');
+                    cf.className = 'rg-conf';
+                    cf.textContent = icons[i % icons.length];
+                    cf.style.left = (Math.random() * 92 + 2) + '%';
+                    cf.style.animationDelay = (Math.random() * 1.2) + 's';
+                    root.appendChild(cf);
+                    setTimeout(() => cf.remove(), 4200);
+                }
+            }
+        }
+
+        // ==========================================
+        // ركن الألعاب: الدخول بملء الشاشة والخروج
+        // ==========================================
+        const GAMES = {
+            1: { panel: 'reward-game',  title: '🌟 صائد النجوم',    init: () => initRewardGame(), stop: () => stopRewardGame() },
+            2: { panel: 'reward-game2', title: '🚀 الصاروخ الطائر', init: () => initRocketGame(), stop: () => stopRocketGame() },
+            3: { panel: 'reward-game3', title: '🧠 تحدي العقل',     init: () => initBrainGame(),  stop: () => {} },
+            4: { panel: 'reward-game4', title: '🎨 ذاكرة الألوان',  init: () => initSimonGame(),  stop: () => smStop() },
+            5: { panel: 'reward-game5', title: '➗ سباق الحساب',    init: () => initMathRush(),   stop: () => mrStop() }
+        };
+        let currentGame = 0;
+
+        function toggleGamesHub() {
+            const w = document.getElementById('games-grid-wrap');
+            w.classList.toggle('hidden');
+            document.getElementById('games-hub-arrow').textContent = w.classList.contains('hidden') ? '▼' : '▲';
+        }
+
+        function openGame(n) {
+            const g = GAMES[n]; if (!g) return;
+            closeGame();
+            currentGame = n;
+            Object.values(GAMES).forEach(x => document.getElementById(x.panel).classList.add('hidden'));
+            document.getElementById(g.panel).classList.remove('hidden');
+            document.getElementById('game-fs-title').textContent = g.title;
+            document.getElementById('game-fs').classList.remove('hidden');
+            document.getElementById('game-fs-body').scrollTop = 0;
+            document.body.style.overflow = 'hidden';
+            g.init();
+        }
+
+        function closeGame() {
+            Object.values(GAMES).forEach(x => {
+                try { x.stop(); } catch (e) {}
+                const el = document.getElementById(x.panel);
+                if (el) el.classList.add('hidden');
+            });
+            const fs = document.getElementById('game-fs');
+            if (fs) fs.classList.add('hidden');
+            document.body.style.overflow = '';
+            currentGame = 0;
+        }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && currentGame) closeGame(); });
+
         function retakeExam() {
-            stopRewardGame();
-            stopRocketGame();
-            document.getElementById('reward-game').classList.add('hidden');
-            document.getElementById('reward-game2').classList.add('hidden');
-            document.getElementById('reward-game3').classList.add('hidden');
+            closeGame();
+            document.getElementById('games-hub').classList.add('hidden');
             setupStudentWelcomeScreen(activeStudentExam);
         }
 

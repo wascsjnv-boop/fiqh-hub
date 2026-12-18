@@ -298,9 +298,6 @@
                 </div>
             </div>
             <!-- ========== متابعة الطلاب ========== -->
-            <a href="teacher-results.html" target="_blank" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition inline-flex items-center gap-2">
-                <span>لوحة نتائج Firebase</span>
-            </a>
 
             <div id="results-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
                 <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -312,15 +309,9 @@
                     </button>
                 </div>
 
-                <!-- ربط الجدول -->
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
-                    <label class="text-sm font-semibold text-slate-700">رابط تجميع النتائج (Google Apps Script)</label>
-                    <div class="flex gap-2">
-                        <input id="results-url-input" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec"
-                               class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:border-brand-500">
-                        <button onclick="saveResultsUrl()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-lg">حفظ</button>
-                    </div>
-                    <p class="text-xs text-slate-500 leading-relaxed">يُضاف هذا الرابط تلقائياً داخل روابط الاختبارات التي تنشرها بعد حفظه، فتصل نتائج الطلاب إلى جدول Google الخاص بك. خطوات الإعداد في ملف README.</p>
+                <!-- ربط Firebase -->
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800 leading-relaxed">
+                    نتائج الطلاب بتتسجل تلقائياً على Firebase. اضغط «تحديث النتائج» لعرض من دخل الاختبار ودرجاته.
                 </div>
 
                 <div id="results-empty" class="text-center text-sm text-slate-500 py-6">اضغط «تحديث النتائج» لعرض من دخل الاختبار ودرجاته.</div>
@@ -590,7 +581,7 @@
         // 0. كلمة سر المعلم (تُخزَّن كبصمة SHA-256 وليس كنص)
         // لتغييرها: شغّل في الكونسول  await hashPassword("كلمتك")  وضع الناتج هنا
         // ==========================================
-        const TEACHER_PASSWORD_HASH = "8da8d0f98b7b4152385adb46fb18b264d6869f7cd8184807a571725f455fec87";
+        const TEACHER_PASSWORD_HASH = "c7bddd2f82dd180c8b3cd01b8b1f472952f148cc7485af322059273efddcf477";
         let activeExamKey = null; // معرّف الاختبار القادم من رابط حقيقي (null = معاينة)
         let isTeacher = false;
         try { isTeacher = sessionStorage.getItem('teacherAuth') === '1'; } catch (e) {}
@@ -609,29 +600,15 @@
         function getResultsUrl() {
             try { const u = localStorage.getItem('resultsUrl') || ''; return isValidResultsUrl(u) ? u : ''; } catch (e) { return ''; }
         }
-        function saveResultsUrl() {
-            const u = document.getElementById('results-url-input').value.trim();
-            if (u && !isValidResultsUrl(u)) {
-                showToast("الرابط غير صحيح. لازم يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec", true);
-                return;
-            }
-            try { localStorage.setItem('resultsUrl', u); } catch (e) {}
-            showToast(u ? "تم حفظ الرابط. انشر اختباراتك من جديد ليشمله." : "تم إلغاء ربط النتائج");
-        }
-
         let currentAttemptId = null;
         async function postToTeacher(payload, silent) {
-            const url = activeStudentExam && activeStudentExam.resultsUrl;
-            if (!url || !activeExamKey || isTeacher) return;
+            if (!activeStudentExam || !activeExamKey || isTeacher) return;
             try {
                 const examId = (await hashPassword(activeExamKey)).slice(0, 12);
-                await fetch(url, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ examId, examTitle: activeStudentExam.title, attemptId: currentAttemptId, ...payload })
-                });
+                await window.fbReady;
+                await window.fbSaveAttempt({ examId, examTitle: activeStudentExam.title, attemptId: currentAttemptId, ...payload });
             } catch (e) {
+                console.warn(e);
                 if (!silent) showToast("تعذّر إرسال نتيجتك للمعلم. تأكد من الاتصال بالإنترنت.", true);
             }
         }
@@ -647,18 +624,22 @@
 
         let allResults = [];
         async function loadResults() {
-            const url = getResultsUrl();
-            if (!url) { showToast("احفظ رابط تجميع النتائج أولاً", true); return; }
             let pw = '';
             try { pw = sessionStorage.getItem('teacherPw') || ''; } catch (e) {}
             if (!pw) { showToast("سجّل الدخول بكلمة السر من جديد", true); openLogin(); return; }
             try {
-                const res = await fetch(url + '?key=' + encodeURIComponent(pw));
-                const data = await res.json();
-                if (data.error) { showToast(data.error === 'unauthorized' ? "كلمة السر في السكربت لا تطابق كلمة سر المنصة" : "حدث خطأ في السكربت", true); return; }
-                allResults = data.rows || [];
+                await window.fbReady;
+                allResults = await window.fbLoadResults(pw);
             } catch (e) {
-                showToast("تعذّر جلب النتائج. راجع رابط السكربت وإعدادات النشر.", true);
+                console.warn(e);
+                const code = (e && e.code) || '';
+                if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found') || code.includes('invalid-login')) {
+                    showToast("حساب المعلم على Firebase غير مطابق لكلمة سر المنصة. راجع خطوات الإعداد.", true);
+                } else if (code.includes('permission-denied')) {
+                    showToast("قواعد Firestore ترفض القراءة. راجع الـ Rules.", true);
+                } else {
+                    showToast("تعذّر جلب النتائج. تأكد من الاتصال بالإنترنت.", true);
+                }
                 return;
             }
             const select = document.getElementById('results-exam-select');
@@ -740,6 +721,7 @@
         function logout() {
             isTeacher = false;
             try { sessionStorage.removeItem('teacherAuth'); sessionStorage.removeItem('teacherPw'); } catch (e) {}
+            try { if (window.fbSignOut) window.fbSignOut(); } catch (e) {}
             activeExamKey = null;
             history.replaceState(null, document.title, window.location.pathname + window.location.search);
             if (timerInterval) clearInterval(timerInterval);
@@ -877,7 +859,6 @@
         window.addEventListener('DOMContentLoaded', () => {
             checkUrlHash();
             renderSavedExamsList();
-            document.getElementById('results-url-input').value = getResultsUrl();
         });
 
         window.addEventListener('hashchange', () => {
@@ -2016,6 +1997,75 @@ ${link}`);
         // الحالة الأولية
         applySeqUI();
     });
+    </script>
+    <!-- Firebase: تسجيل نتائج الطلاب (مشروع exams) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, collection, getDocs, limit, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDfE1bJZJamqW4p7kKoOvW13qEY3XudHFw",
+            authDomain: "exams-96425.firebaseapp.com",
+            projectId: "exams-96425",
+            storageBucket: "exams-96425.firebasestorage.app",
+            messagingSenderId: "653341634950",
+            appId: "1:653341634950:web:bb6a409d495993d564fc07"
+        };
+        // إيميل حساب المعلم اللي هتعمله في Firebase (كلمة سره = كلمة سر المنصة)
+        const TEACHER_EMAIL = "teacher@kun-muhammadi.com";
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let resolveReady;
+        window.fbReady = new Promise(r => { resolveReady = r; });
+
+        async function ensureUser() {
+            await auth.authStateReady();
+            if (auth.currentUser) return auth.currentUser;
+            const cred = await signInAnonymously(auth);
+            return cred.user;
+        }
+
+        window.fbSaveAttempt = async function (p) {
+            const user = await ensureUser();
+            const id = p.examId + '_' + p.attemptId;
+            const now = new Date().toISOString();
+            const base = {
+                uid: user.uid,
+                examId: String(p.examId).slice(0, 40),
+                title: String(p.examTitle || '').slice(0, 200),
+                name: String(p.name || '').slice(0, 80)
+            };
+            let data;
+            if (p.type === 'start') {
+                data = { ...base, entryTime: now, status: 'دخل' };
+            } else {
+                data = {
+                    ...base, time: now, status: 'سلّم',
+                    score: Number(p.score) || 0, total: Number(p.total) || 0,
+                    percentage: Number(p.percentage) || 0,
+                    correct: Number(p.correct) || 0, count: Number(p.count) || 0,
+                    auto: !!p.auto
+                };
+            }
+            await setDoc(doc(db, 'results', id), data, { merge: true });
+        };
+
+        window.fbLoadResults = async function (pw) {
+            const cur = auth.currentUser;
+            if (!cur || cur.email !== TEACHER_EMAIL) {
+                await signInWithEmailAndPassword(auth, TEACHER_EMAIL, pw);
+            }
+            const snap = await getDocs(query(collection(db, 'results'), limit(3000)));
+            return snap.docs.map(d => d.data());
+        };
+
+        window.fbSignOut = function () { return signOut(auth).catch(() => {}); };
+
+        resolveReady();
     </script>
 </body>
 </html>

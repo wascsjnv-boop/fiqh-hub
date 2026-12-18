@@ -517,6 +517,30 @@
                     <p class="text-xs text-slate-500">أفضل نتيجة لك: <strong id="rg-best" class="text-amber-700">0</strong></p>
                 </div>
 
+                <!-- مكافأة النجاح 2: الصاروخ الطائر -->
+                <div id="reward-game2" class="hidden no-print bg-gradient-to-l from-sky-50 to-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 sm:p-6 space-y-4 text-center">
+                    <div class="space-y-1">
+                        <h3 class="text-xl sm:text-2xl font-extrabold text-indigo-800">🚀 اللعبة التانية: الصاروخ الطائر!</h3>
+                        <p class="text-sm text-indigo-900/80">دوس على الشاشة (أو زرار المسافة) عشان الصاروخ يطير، وعدّي من بين الكويكبات. خُد النجمة بـ 3 نقاط بدل نقطة!</p>
+                    </div>
+                    <div class="flex items-center justify-center gap-3 text-sm font-bold text-slate-700">
+                        <span class="bg-white/80 px-3 py-1.5 rounded-xl border border-indigo-200">🏆 أفضل نتيجة: <strong id="fb-best" class="text-indigo-700">0</strong></span>
+                    </div>
+                    <div id="fb-wrap" class="relative max-w-sm mx-auto rounded-2xl overflow-hidden shadow-lg select-none" style="touch-action:manipulation">
+                        <canvas id="fb-canvas" class="block w-full" style="aspect-ratio:3/4"></canvas>
+                        <div id="fb-overlay" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-white text-center p-4 bg-slate-900/40"></div>
+                    </div>
+                </div>
+
+                <!-- مكافأة النجاح 3: تحدي العقل (ألغاز) -->
+                <div id="reward-game3" class="hidden no-print bg-gradient-to-l from-emerald-50 to-teal-50 border-2 border-emerald-300 rounded-2xl p-4 sm:p-6 space-y-4 text-center">
+                    <div class="space-y-1">
+                        <h3 class="text-xl sm:text-2xl font-extrabold text-emerald-800">🧠 اللعبة التالتة: تحدي العقل!</h3>
+                        <p class="text-sm text-emerald-900/80">ألغاز وأرقام ومنطق عشان تشغّل دماغك. 8 أسئلة في كل مرة، وكل مرة بألغاز مختلفة!</p>
+                    </div>
+                    <div id="bq-root" class="relative max-w-md mx-auto bg-white rounded-2xl border border-emerald-200 shadow-sm p-4 sm:p-5 overflow-hidden text-right"></div>
+                </div>
+
                 <!-- أزرار الإجراءات بعد النتيجة -->
                 <div class="flex flex-wrap items-center justify-center gap-3 no-print">
                     <button onclick="window.print()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl transition flex items-center gap-2 text-sm">
@@ -1573,7 +1597,9 @@ ${link}`);
             document.getElementById('student-quiz-area').classList.add('hidden');
             document.getElementById('student-result-area').classList.remove('hidden');
             document.getElementById('reward-game').classList.toggle('hidden', !passed);
-            if (passed) initRewardGame(); else stopRewardGame();
+            document.getElementById('reward-game2').classList.toggle('hidden', !passed);
+            document.getElementById('reward-game3').classList.toggle('hidden', !passed);
+            if (passed) { initRewardGame(); initRocketGame(); initBrainGame(); } else { stopRewardGame(); stopRocketGame(); }
             lucide.createIcons();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -1718,9 +1744,342 @@ ${link}`);
                 <button type="button" onclick="startRewardGame()" class="px-8 py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-extrabold text-lg rounded-2xl shadow-lg transition">العب تاني 🔁</button>`;
         }
 
+        // ==========================================
+        // لعبة المكافأة 2: الصاروخ الطائر
+        // ==========================================
+        const FB = { W: 360, H: 480, gap: 150, pw: 56, x: 90, r: 13 };
+        const fb = { state: 'idle', raf: 0, last: 0, y: 0, vy: 0, pipes: [], trail: [], pops: [], score: 0, bgStars: [], ctx: null, ready: false };
+
+        function fbBest() { try { return Number(localStorage.getItem('fbBest')) || 0; } catch (e) { return 0; } }
+        function fbSaveBest(v) { try { localStorage.setItem('fbBest', String(v)); } catch (e) {} }
+
+        function fbSetup() {
+            if (fb.ready) return;
+            const cv = document.getElementById('fb-canvas');
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            cv.width = FB.W * dpr; cv.height = FB.H * dpr;
+            fb.ctx = cv.getContext('2d');
+            fb.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            for (let i = 0; i < 45; i++) fb.bgStars.push({ x: Math.random() * FB.W, y: Math.random() * FB.H, s: Math.random() * 1.8 + 0.4, v: Math.random() * 0.5 + 0.2 });
+            cv.addEventListener('pointerdown', e => { e.preventDefault(); fbFlap(); });
+            document.addEventListener('keydown', e => {
+                if ((e.code === 'Space' || e.key === ' ') && fb.state === 'play') { e.preventDefault(); fbFlap(); }
+            });
+            fb.ready = true;
+        }
+
+        function initRocketGame() {
+            fbSetup();
+            stopRocketGame();
+            fb.state = 'idle'; fb.y = FB.H / 2; fb.vy = 0; fb.pipes = []; fb.trail = []; fb.pops = []; fb.score = 0;
+            document.getElementById('fb-best').textContent = fbBest();
+            fbDraw();
+            const ov = document.getElementById('fb-overlay');
+            ov.classList.remove('hidden');
+            ov.innerHTML = `
+                <div class="text-6xl">🚀</div>
+                <div class="text-2xl font-extrabold">جاهز للإقلاع؟</div>
+                <div class="text-sm text-indigo-100 max-w-xs">دوس على الشاشة عشان تطير، وعدّي من الفتحات بين الكويكبات من غير ما تخبط!</div>
+                <button type="button" onclick="startRocketGame()" class="px-8 py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-extrabold text-lg rounded-2xl shadow-lg transition">إقلاع! 🔥</button>`;
+        }
+
+        function startRocketGame() {
+            fbSetup();
+            cancelAnimationFrame(fb.raf);
+            fb.y = FB.H / 2; fb.vy = -6; fb.pipes = []; fb.trail = []; fb.pops = []; fb.score = 0;
+            fb.state = 'play';
+            document.getElementById('fb-overlay').classList.add('hidden');
+            fbSpawnPipe(FB.W + 40);
+            fb.last = performance.now();
+            fb.raf = requestAnimationFrame(fbLoop);
+        }
+
+        function stopRocketGame() {
+            fb.state = 'idle';
+            cancelAnimationFrame(fb.raf);
+        }
+
+        function fbFlap() { if (fb.state === 'play') fb.vy = -7.2; }
+
+        function fbSpawnPipe(x) {
+            const gy = 70 + Math.random() * (FB.H - 140 - FB.gap);
+            fb.pipes.push({ x, gy, passed: false, starTaken: false });
+        }
+
+        function fbLoop(t) {
+            if (fb.state !== 'play') return;
+            const dt = Math.min(2.2, (t - fb.last) / 16.667);
+            fb.last = t;
+            const speed = Math.min(4.6, 2.5 + fb.score * 0.05);
+            fb.vy += 0.42 * dt;
+            fb.y += fb.vy * dt;
+
+            fb.pipes.forEach(p => { p.x -= speed * dt; });
+            const lastP = fb.pipes[fb.pipes.length - 1];
+            if (!lastP || lastP.x < FB.W - 200) fbSpawnPipe(FB.W + 10);
+            fb.pipes = fb.pipes.filter(p => p.x > -FB.pw - 10);
+
+            fb.trail.push({ x: FB.x - 12, y: fb.y + 5, life: 1 });
+            fb.trail.forEach(q => { q.x -= speed * dt; q.life -= 0.05 * dt; });
+            fb.trail = fb.trail.filter(q => q.life > 0);
+            fb.pops.forEach(o => { o.y -= 0.8 * dt; o.life -= 0.02 * dt; });
+            fb.pops = fb.pops.filter(o => o.life > 0);
+            fb.bgStars.forEach(st => { st.x -= st.v * dt; if (st.x < 0) { st.x = FB.W; st.y = Math.random() * FB.H; } });
+
+            let dead = fb.y + FB.r > FB.H - 6 || fb.y - FB.r < 0;
+            for (const p of fb.pipes) {
+                if (!p.passed && p.x + FB.pw < FB.x - FB.r) {
+                    p.passed = true; fb.score += 1;
+                    fb.pops.push({ x: FB.x + 30, y: fb.y - 20, text: '+1', life: 1 });
+                }
+                const sx = p.x + FB.pw / 2, sy = p.gy + FB.gap / 2;
+                if (!p.starTaken && Math.hypot(sx - FB.x, sy - fb.y) < 24) {
+                    p.starTaken = true; fb.score += 3;
+                    fb.pops.push({ x: sx, y: sy, text: '+3 ⭐', life: 1 });
+                }
+                if (FB.x + FB.r > p.x && FB.x - FB.r < p.x + FB.pw && (fb.y - FB.r < p.gy || fb.y + FB.r > p.gy + FB.gap)) dead = true;
+            }
+            fbDraw();
+            if (dead) { fbEnd(); return; }
+            fb.raf = requestAnimationFrame(fbLoop);
+        }
+
+        function fbDraw() {
+            const c = fb.ctx; if (!c) return;
+            const g = c.createLinearGradient(0, 0, 0, FB.H);
+            g.addColorStop(0, '#1e1b4b'); g.addColorStop(0.6, '#4338ca'); g.addColorStop(1, '#7c3aed');
+            c.fillStyle = g; c.fillRect(0, 0, FB.W, FB.H);
+            c.fillStyle = 'rgba(255,255,255,0.8)';
+            fb.bgStars.forEach(st => { c.globalAlpha = 0.4 + st.v; c.beginPath(); c.arc(st.x, st.y, st.s, 0, 7); c.fill(); });
+            c.globalAlpha = 1;
+            fb.pipes.forEach(p => {
+                const pg = c.createLinearGradient(p.x, 0, p.x + FB.pw, 0);
+                pg.addColorStop(0, '#94a3b8'); pg.addColorStop(0.5, '#cbd5e1'); pg.addColorStop(1, '#64748b');
+                c.fillStyle = pg;
+                const rr = (x, y, w, h) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, 10); else c.rect(x, y, w, h); c.fill(); };
+                rr(p.x, -20, FB.pw, p.gy + 20);
+                rr(p.x, p.gy + FB.gap, FB.pw, FB.H - p.gy - FB.gap + 20);
+                if (!p.starTaken) { c.font = '26px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⭐', p.x + FB.pw / 2, p.gy + FB.gap / 2); }
+            });
+            fb.trail.forEach(q => { c.globalAlpha = q.life * 0.7; c.fillStyle = q.life > 0.5 ? '#fde047' : '#fb923c'; c.beginPath(); c.arc(q.x, q.y, 5 * q.life + 1, 0, 7); c.fill(); });
+            c.globalAlpha = 1;
+            c.save();
+            c.translate(FB.x, fb.y);
+            c.rotate(Math.PI / 4 + Math.max(-0.5, Math.min(0.9, fb.vy * 0.07)));
+            c.font = '32px serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText('🚀', 0, 0);
+            c.restore();
+            c.fillStyle = '#fde047'; c.font = 'bold 18px Cairo, sans-serif'; c.textAlign = 'center';
+            fb.pops.forEach(o => { c.globalAlpha = Math.max(0, o.life); c.fillText(o.text, o.x, o.y); });
+            c.globalAlpha = 1;
+            c.fillStyle = '#fff'; c.font = 'bold 40px Cairo, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+            c.fillText(String(fb.score), FB.W / 2, 56);
+        }
+
+        function fbEnd() {
+            fb.state = 'over';
+            cancelAnimationFrame(fb.raf);
+            const prev = fbBest();
+            const isRecord = fb.score > prev;
+            if (isRecord) fbSaveBest(fb.score);
+            document.getElementById('fb-best').textContent = fbBest();
+            let msg = 'محاولة حلوة! جرّب تاني وهتعدّي أكتر 💪';
+            if (fb.score >= 30) msg = 'أسطورة الفضاء! 👑';
+            else if (fb.score >= 15) msg = 'طيّار محترف! 🤩';
+            else if (fb.score >= 6) msg = 'أداء رائع! 🌟';
+            const wrap = document.getElementById('fb-wrap');
+            if (fb.score >= 10) {
+                const icons = ['🎉', '⭐', '🎊', '🌟', '✨', '🏆'];
+                for (let i = 0; i < 24; i++) {
+                    const cf = document.createElement('div');
+                    cf.className = 'rg-conf';
+                    cf.textContent = icons[i % icons.length];
+                    cf.style.left = (Math.random() * 92 + 2) + '%';
+                    cf.style.animationDelay = (Math.random() * 1.2) + 's';
+                    wrap.appendChild(cf);
+                    setTimeout(() => cf.remove(), 4200);
+                }
+            }
+            const ov = document.getElementById('fb-overlay');
+            ov.classList.remove('hidden');
+            ov.innerHTML = `
+                <div class="text-5xl">${isRecord ? '🏆' : '💥'}</div>
+                <div class="text-3xl font-extrabold">${fb.score} نقطة</div>
+                <div class="text-lg font-bold text-yellow-300">${msg}</div>
+                ${isRecord ? '<div class="text-sm font-bold bg-yellow-400 text-slate-900 px-3 py-1 rounded-full">رقم قياسي جديد! 🔥</div>' : ''}
+                <button type="button" onclick="startRocketGame()" class="px-8 py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-extrabold text-lg rounded-2xl shadow-lg transition">العب تاني 🔁</button>`;
+        }
+
+        // ==========================================
+        // لعبة المكافأة 3: تحدي العقل (ألغاز)
+        // ==========================================
+        const BQ_BANK = [
+            // تسلسلات أرقام
+            { t: 'seq', q: 'ما العدد التالي في السلسلة؟', seq: [2, 4, 8, 16], opts: ['24', '30', '32', '34'], a: '32', e: 'كل رقم هو ضعف الرقم اللي قبله: 16 × 2 = 32.' },
+            { t: 'seq', q: 'ما العدد التالي في السلسلة؟', seq: [3, 6, 9, 12], opts: ['14', '15', '16', '18'], a: '15', e: 'بنزيد 3 كل مرة: 12 + 3 = 15.' },
+            { t: 'seq', q: 'ما العدد التالي في السلسلة؟', seq: [1, 4, 9, 16], opts: ['20', '24', '25', '36'], a: '25', e: 'دي مربعات الأعداد: 1، 2×2، 3×3، 4×4، وبعدها 5×5 = 25.' },
+            { t: 'seq', q: 'ما العدد التالي في السلسلة؟', seq: [5, 10, 20, 40], opts: ['50', '60', '80', '100'], a: '80', e: 'كل رقم ضعف اللي قبله: 40 × 2 = 80.' },
+            { t: 'seq', q: 'ما العدد التالي في السلسلة؟', seq: [1, 1, 2, 3, 5, 8], opts: ['11', '12', '13', '14'], a: '13', e: 'كل رقم هو مجموع الرقمين اللي قبله: 5 + 8 = 13 (سلسلة فيبوناتشي).' },
+            { t: 'seq', q: 'ما العدد التالي في السلسلة؟', seq: [100, 90, 80, 70], opts: ['50', '60', '65', '75'], a: '60', e: 'بننقص 10 كل مرة: 70 - 10 = 60.' },
+            { t: 'seq', q: 'ما العدد التالي في السلسلة؟', seq: [2, 6, 12, 20], opts: ['28', '30', '32', '36'], a: '30', e: 'الفروق 4 ثم 6 ثم 8 ثم 10، فالرقم التالي 20 + 10 = 30.' },
+            { t: 'seq', q: 'ما العدد التالي في السلسلة؟', seq: [1, 3, 7, 15], opts: ['23', '29', '30', '31'], a: '31', e: 'كل رقم = اللي قبله × 2 + 1: 15 × 2 + 1 = 31.' },
+            // ألغاز
+            { t: 'riddle', q: 'شيء كلما أخذت منه كبر. ما هو؟', opts: ['الحفرة', 'الجبل', 'الشجرة', 'النهر'], a: 'الحفرة', e: 'كل ما تشيل تراب من الحفرة بتكبر!' },
+            { t: 'riddle', q: 'له أسنان ولا يعض. ما هو؟', opts: ['المشط', 'القطة', 'الحصان', 'القلم'], a: 'المشط', e: 'المشط له أسنان بس بيسرّح الشعر ومش بيعض.' },
+            { t: 'riddle', q: 'يكتب ولا يقرأ. ما هو؟', opts: ['القلم', 'الكتاب', 'الورقة', 'النظارة'], a: 'القلم', e: 'القلم بيكتب لكنه مش بيقرأ اللي كتبه.' },
+            { t: 'riddle', q: 'يمشي بلا رجلين ويبكي بلا عينين. ما هو؟', opts: ['السحاب', 'النهر', 'الريح', 'القمر'], a: 'السحاب', e: 'السحاب بيمشي في السما وبيمطر، يعني كأنه بيبكي.' },
+            { t: 'riddle', q: 'له مفاتيح ولا يفتح أبواباً. ما هو؟', opts: ['البيانو', 'الشباك', 'الكتاب', 'الخزنة'], a: 'البيانو', e: 'مفاتيح البيانو بتطلع نغمات مش بتفتح أبواب.' },
+            { t: 'riddle', q: 'يرتفع وينخفض ولا يتحرك من مكانه. ما هو؟', opts: ['درجة الحرارة', 'الطائر', 'البالون', 'الحصان'], a: 'درجة الحرارة', e: 'درجة الحرارة بتعلى وتنزل وهي مكانها.' },
+            { t: 'riddle', q: 'في الصباح يمشي على أربع، وفي الظهر على اثنتين، وفي المساء على ثلاث. ما هو؟', opts: ['الإنسان', 'القطة', 'الحصان', 'الطائر'], a: 'الإنسان', e: 'الطفل بيحبو على أربع، والكبير يمشي على رجلين، والعجوز بيتسند على عصاية.' },
+            // منطق وحساب
+            { t: 'logic', q: 'معك 5 تفاحات، أخذت منها 3. كم تفاحة معك؟', opts: ['2', '3', '5', '0'], a: '3', e: 'إنت اللي أخدت 3 تفاحات، فالتلاتة معاك.' },
+            { t: 'logic', q: 'عمر الأب 40 سنة، وعمر ابنه ربع عمره. كم عمر الابن؟', opts: ['4', '8', '10', '20'], a: '10', e: 'ربع الأربعين = 40 ÷ 4 = 10.' },
+            { t: 'logic', q: 'ما العدد الذي إذا ضربته في نفسه يعطي 49؟', opts: ['6', '7', '8', '9'], a: '7', e: '7 × 7 = 49.' },
+            { t: 'logic', q: 'كم شهراً في السنة فيه 28 يوماً؟', opts: ['1', '2', '6', '12'], a: '12', e: 'كل الشهور فيها 28 يوم على الأقل!' },
+            { t: 'logic', q: 'لو 3 قطط تصيد 3 فئران في 3 دقائق، فكم قطة تصيد 100 فأر في 100 دقيقة؟', opts: ['3', '33', '100', '10'], a: '3', e: 'كل قطة بتصيد فأر كل 3 دقائق، فـ 3 قطط كفاية لو الوقت 100 دقيقة.' },
+            // المختلف
+            { t: 'odd', q: 'أيهم مختلف عن الباقي؟', opts: ['تفاح', 'موز', 'جزر', 'برتقال'], a: 'جزر', e: 'التفاح والموز والبرتقال فواكه، والجزر خضار.' },
+            { t: 'odd', q: 'أيهم مختلف عن الباقي؟', opts: ['القاهرة', 'باريس', 'النيل', 'لندن'], a: 'النيل', e: 'الباقي عواصم، والنيل نهر.' },
+            { t: 'odd', q: 'أيهم مختلف عن الباقي؟', opts: ['2', '4', '6', '9'], a: '9', e: 'الأرقام 2 و4 و6 زوجية، و9 فردي.' },
+            { t: 'odd', q: 'أيهم مختلف عن الباقي؟', opts: ['أسد', 'نمر', 'فهد', 'بقرة'], a: 'بقرة', e: 'الأسد والنمر والفهد حيوانات مفترسة، والبقرة تأكل العشب.' },
+            // نمط
+            { t: 'seq', q: 'أكمل النمط:', seq: ['🔴', '🔵', '🔴', '🔵', '🔴'], opts: ['🔴', '🔵', '🟢', '🟡'], a: '🔵', e: 'النمط بيتبادل أحمر وأزرق، فبعد الأحمر يجي الأزرق.' }
+        ];
+        const BQ_TYPES = { seq: '🔢 تسلسل', riddle: '🧩 لغز', logic: '🧠 منطق', odd: '🔎 المختلف' };
+        const BQ_N = 8;
+        const bq = { qs: [], i: 0, correct: 0, points: 0, streak: 0, hints: 2, answered: false };
+
+        function bqShuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+        function bqBest() { try { return Number(localStorage.getItem('bqBest')) || 0; } catch (e) { return 0; } }
+        function bqSaveBest(v) { try { localStorage.setItem('bqBest', String(v)); } catch (e) {} }
+
+        function initBrainGame() {
+            bq.qs = bqShuffle(BQ_BANK.slice()).slice(0, BQ_N).map(q => ({ ...q, opts: bqShuffle(q.opts.slice()) }));
+            bq.i = 0; bq.correct = 0; bq.points = 0; bq.streak = 0; bq.hints = 2; bq.answered = false;
+            document.getElementById('bq-root').innerHTML = `
+                <div class="text-center space-y-3 py-2">
+                    <div class="text-6xl">🧠</div>
+                    <div class="text-2xl font-extrabold text-slate-800">جاهز تشغّل دماغك؟</div>
+                    <p class="text-sm text-slate-600">${BQ_N} ألغاز متنوعة. عندك تلميحين بس، استخدمهم صح! وكل إجابة صح ورا بعض بتديك نقاط زيادة.</p>
+                    <p class="text-xs text-slate-500">أفضل نتيجة لك: <strong class="text-emerald-700">${bqBest()}</strong> نقطة</p>
+                    <button type="button" onclick="bqRender()" class="px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-lg rounded-2xl shadow-md transition">يلا نبدأ! 🚀</button>
+                </div>`;
+        }
+
+        function bqRender() {
+            const q = bq.qs[bq.i];
+            bq.answered = false;
+            const pct = Math.round((bq.i / BQ_N) * 100);
+            const seqHtml = q.seq ? `<div dir="ltr" class="flex flex-wrap items-center justify-center gap-2 my-3">
+                ${q.seq.map(n => `<span class="min-w-[2.5rem] px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-lg font-extrabold text-emerald-800">${n}</span>`).join('')}
+                <span class="min-w-[2.5rem] px-3 py-2 rounded-xl bg-amber-100 border-2 border-dashed border-amber-400 text-lg font-extrabold text-amber-700">؟</span></div>` : '';
+            document.getElementById('bq-root').innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between text-xs font-bold text-slate-600">
+                        <span>سؤال ${bq.i + 1} من ${BQ_N}</span>
+                        <span>⭐ ${bq.correct} &nbsp; 🔥 ${bq.streak}</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden"><div class="bg-emerald-500 h-full transition-all" style="width:${pct}%"></div></div>
+                    <div class="text-center space-y-1">
+                        <span class="inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700">${BQ_TYPES[q.t]}</span>
+                        <p class="text-lg font-extrabold text-slate-800 leading-relaxed">${q.q}</p>
+                        ${seqHtml}
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5" id="bq-opts">
+                        ${q.opts.map((o, idx) => `<button type="button" data-idx="${idx}" onclick="bqAnswer(${idx})" class="bq-opt w-full px-3 py-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-emerald-500 hover:bg-emerald-50 font-bold text-slate-800 text-base transition">${o}</button>`).join('')}
+                    </div>
+                    <div id="bq-feedback" class="hidden rounded-xl p-3 text-sm font-semibold leading-relaxed"></div>
+                    <div class="flex items-center justify-between gap-2">
+                        <button type="button" id="bq-hint-btn" onclick="bqHint()" class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-sm font-bold transition ${bq.hints <= 0 ? 'opacity-40 pointer-events-none' : ''}">💡 تلميح (${bq.hints})</button>
+                        <button type="button" id="bq-next-btn" onclick="bqNext()" class="hidden px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition">${bq.i + 1 < BQ_N ? 'التالي ←' : 'شوف نتيجتك 🏁'}</button>
+                    </div>
+                </div>`;
+        }
+
+        function bqHint() {
+            if (bq.answered || bq.hints <= 0) return;
+            const q = bq.qs[bq.i];
+            const wrong = [...document.querySelectorAll('#bq-opts .bq-opt')].filter(b => q.opts[Number(b.dataset.idx)] !== q.a && !b.disabled);
+            bqShuffle(wrong).slice(0, 2).forEach(b => { b.disabled = true; b.classList.add('opacity-30', 'line-through'); });
+            bq.hints--;
+            const hb = document.getElementById('bq-hint-btn');
+            hb.textContent = '💡 تلميح (' + bq.hints + ')';
+            if (bq.hints <= 0) hb.classList.add('opacity-40', 'pointer-events-none');
+        }
+
+        function bqAnswer(idx) {
+            if (bq.answered) return;
+            bq.answered = true;
+            const q = bq.qs[bq.i];
+            const ok = q.opts[idx] === q.a;
+            document.querySelectorAll('#bq-opts .bq-opt').forEach(b => {
+                const val = q.opts[Number(b.dataset.idx)];
+                b.disabled = true;
+                b.classList.remove('hover:border-emerald-500', 'hover:bg-emerald-50');
+                if (val === q.a) b.className = 'bq-opt w-full px-3 py-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-100 font-extrabold text-emerald-800 text-base';
+                else if (Number(b.dataset.idx) === idx) b.className = 'bq-opt w-full px-3 py-3.5 rounded-xl border-2 border-red-400 bg-red-50 font-bold text-red-700 text-base';
+            });
+            const fbk = document.getElementById('bq-feedback');
+            fbk.classList.remove('hidden');
+            if (ok) {
+                bq.correct++; bq.streak++;
+                const bonus = bq.streak >= 3 ? 5 : 0;
+                bq.points += 10 + bonus;
+                const praise = ['برافو عليك! 👏', 'ذكي جداً! 🌟', 'ممتاز! 🔥', 'إجابة صحيحة! 💪'][Math.floor(Math.random() * 4)];
+                fbk.className = 'rounded-xl p-3 text-sm font-semibold leading-relaxed bg-emerald-50 text-emerald-800 border border-emerald-200';
+                fbk.innerHTML = `${praise} +${10 + bonus} نقطة${bonus ? ' (مكافأة تتابع 🔥)' : ''}<br><span class="font-normal">${q.e}</span>`;
+            } else {
+                bq.streak = 0;
+                fbk.className = 'rounded-xl p-3 text-sm font-semibold leading-relaxed bg-amber-50 text-amber-900 border border-amber-200';
+                fbk.innerHTML = `قريب! الإجابة الصحيحة: <strong>${q.a}</strong> — ولا يهمك، كمّل وهتعوّض! 💪<br><span class="font-normal">${q.e}</span>`;
+            }
+            document.getElementById('bq-next-btn').classList.remove('hidden');
+            document.getElementById('bq-hint-btn').classList.add('opacity-40', 'pointer-events-none');
+        }
+
+        function bqNext() {
+            bq.i++;
+            if (bq.i < BQ_N) bqRender(); else bqEnd();
+        }
+
+        function bqEnd() {
+            const prev = bqBest();
+            const isRecord = bq.points > prev;
+            if (isRecord) bqSaveBest(bq.points);
+            let msg = 'بداية حلوة! جرّب تاني بألغاز جديدة 💪';
+            if (bq.correct >= 7) msg = 'عبقري! دماغك نار 🧠👑';
+            else if (bq.correct >= 5) msg = 'ذكي جداً! أداء رائع 🌟';
+            else if (bq.correct >= 3) msg = 'كويس! وكل مرة هتبقى أحسن 👍';
+            const root = document.getElementById('bq-root');
+            root.innerHTML = `
+                <div class="text-center space-y-3 py-2">
+                    <div class="text-6xl">${isRecord ? '🏆' : '🎉'}</div>
+                    <div class="text-2xl font-extrabold text-slate-800">${bq.correct} من ${BQ_N} إجابات صحيحة</div>
+                    <div class="text-lg font-bold text-emerald-700">${bq.points} نقطة</div>
+                    <div class="text-base font-bold text-amber-700">${msg}</div>
+                    ${isRecord ? '<div class="inline-block text-sm font-bold bg-yellow-300 text-slate-900 px-3 py-1 rounded-full">رقم قياسي جديد! 🔥</div>' : ''}
+                    <div><button type="button" onclick="initBrainGame()" class="px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-lg rounded-2xl shadow-md transition">العب تاني بألغاز جديدة 🔁</button></div>
+                </div>`;
+            if (bq.correct >= 5) {
+                const icons = ['🎉', '⭐', '🎊', '🌟', '✨', '🏆'];
+                for (let i = 0; i < 22; i++) {
+                    const cf = document.createElement('div');
+                    cf.className = 'rg-conf';
+                    cf.textContent = icons[i % icons.length];
+                    cf.style.left = (Math.random() * 92 + 2) + '%';
+                    cf.style.animationDelay = (Math.random() * 1.2) + 's';
+                    root.appendChild(cf);
+                    setTimeout(() => cf.remove(), 4200);
+                }
+            }
+        }
+
         function retakeExam() {
             stopRewardGame();
+            stopRocketGame();
             document.getElementById('reward-game').classList.add('hidden');
+            document.getElementById('reward-game2').classList.add('hidden');
+            document.getElementById('reward-game3').classList.add('hidden');
             setupStudentWelcomeScreen(activeStudentExam);
         }
 

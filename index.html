@@ -65,6 +65,13 @@
                 display: none !important;
             }
         }
+        /* لعبة المكافأة */
+        .rg-item { position: absolute; top: -60px; font-size: 2.4rem; line-height: 1; background: none; border: 0; padding: 8px; cursor: pointer; animation: rg-fall linear forwards; -webkit-tap-highlight-color: transparent; }
+        .rg-gold { filter: drop-shadow(0 0 10px #fde047); font-size: 2.8rem; }
+        .rg-pop { position: absolute; font-weight: 800; font-size: 1.4rem; color: #fde047; pointer-events: none; animation: rg-pop .7s ease-out forwards; z-index: 15; }
+        .rg-conf { position: absolute; top: -30px; font-size: 1.6rem; pointer-events: none; animation: rg-fall 2.6s ease-in forwards; z-index: 5; }
+        @keyframes rg-fall { to { transform: translateY(23rem); } }
+        @keyframes rg-pop { to { transform: translateY(-45px) scale(1.4); opacity: 0; } }
         /* شريط تمرير أنيق */
         ::-webkit-scrollbar {
             width: 8px;
@@ -490,6 +497,24 @@
                             <span>إرسال النتيجة على الواتساب</span>
                         </button>
                     </div>
+                </div>
+
+                <!-- مكافأة النجاح: لعبة تظهر فقط للطالب اللي نجح -->
+                <div id="reward-game" class="hidden no-print bg-gradient-to-l from-amber-50 to-pink-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-6 space-y-4 text-center">
+                    <div class="space-y-1">
+                        <h3 class="text-xl sm:text-2xl font-extrabold text-amber-800">🎉 مكافأة النجاح: صائد النجوم! 🌟</h3>
+                        <p class="text-sm text-amber-900/80">برافو عليك يا بطل! اصطاد أكبر عدد من النجوم قبل ما الوقت يخلص. النجمة الذهبية بـ 3 نقاط!</p>
+                    </div>
+                    <div class="flex items-center justify-center gap-3 sm:gap-6 text-sm font-bold text-slate-700">
+                        <span class="bg-white/80 px-3 py-1.5 rounded-xl border border-amber-200">⏱️ <span id="rg-time">30</span></span>
+                        <span class="bg-white/80 px-3 py-1.5 rounded-xl border border-amber-200">⭐ <span id="rg-score">0</span></span>
+                        <span class="bg-white/80 px-3 py-1.5 rounded-xl border border-amber-200">🔥 <span id="rg-combo">0</span></span>
+                    </div>
+                    <div id="rg-arena" dir="ltr" class="relative h-80 rounded-2xl overflow-hidden bg-gradient-to-b from-indigo-900 via-indigo-700 to-purple-600 select-none shadow-inner" style="touch-action:manipulation">
+                        <div id="rg-cheer" class="absolute top-3 inset-x-0 text-center text-2xl font-extrabold text-yellow-300 pointer-events-none z-20 opacity-0 transition-opacity duration-300"></div>
+                        <div id="rg-overlay" dir="rtl" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-white text-center p-4"></div>
+                    </div>
+                    <p class="text-xs text-slate-500">أفضل نتيجة لك: <strong id="rg-best" class="text-amber-700">0</strong></p>
                 </div>
 
                 <!-- أزرار الإجراءات بعد النتيجة -->
@@ -1547,11 +1572,155 @@ ${link}`);
 
             document.getElementById('student-quiz-area').classList.add('hidden');
             document.getElementById('student-result-area').classList.remove('hidden');
+            document.getElementById('reward-game').classList.toggle('hidden', !passed);
+            if (passed) initRewardGame(); else stopRewardGame();
             lucide.createIcons();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        // ==========================================
+        // لعبة المكافأة: صائد النجوم (تظهر للطالب الناجح فقط)
+        // ==========================================
+        const RG_DURATION = 30;
+        const rg = { running: false, score: 0, combo: 0, time: RG_DURATION, start: 0, spawnT: null, tickT: null, cheerT: null };
+
+        function rgBest() { try { return Number(localStorage.getItem('rgBest')) || 0; } catch (e) { return 0; } }
+        function rgSaveBest(v) { try { localStorage.setItem('rgBest', String(v)); } catch (e) {} }
+        function rgUpdateStats() {
+            document.getElementById('rg-time').textContent = rg.time;
+            document.getElementById('rg-score').textContent = rg.score;
+            document.getElementById('rg-combo').textContent = rg.combo;
+            document.getElementById('rg-best').textContent = rgBest();
+        }
+
+        function initRewardGame() {
+            stopRewardGame();
+            rg.score = 0; rg.combo = 0; rg.time = RG_DURATION;
+            rgUpdateStats();
+            const ov = document.getElementById('rg-overlay');
+            ov.classList.remove('hidden');
+            ov.innerHTML = `
+                <div class="text-6xl">🌟</div>
+                <div class="text-2xl font-extrabold">جاهز يا بطل؟</div>
+                <div class="text-sm text-indigo-100 max-w-xs">دوس على النجوم والصواريخ وهي بتنزل. كل ما تصيد ورا بعض النقاط بتزيد والحماس يولع!</div>
+                <button type="button" onclick="startRewardGame()" class="px-8 py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-extrabold text-lg rounded-2xl shadow-lg transition">يلا نلعب! 🚀</button>`;
+        }
+
+        function startRewardGame() {
+            const arena = document.getElementById('rg-arena');
+            arena.querySelectorAll('.rg-item, .rg-pop, .rg-conf').forEach(n => n.remove());
+            document.getElementById('rg-overlay').classList.add('hidden');
+            rg.running = true; rg.score = 0; rg.combo = 0; rg.time = RG_DURATION; rg.start = Date.now();
+            rgUpdateStats();
+            rg.tickT = setInterval(() => {
+                rg.time--;
+                rgUpdateStats();
+                if (rg.time <= 0) endRewardGame();
+            }, 1000);
+            rgSpawnLoop();
+        }
+
+        function rgSpawnLoop() {
+            if (!rg.running) return;
+            rgSpawn();
+            const elapsed = (Date.now() - rg.start) / 1000;
+            const delay = Math.max(320, 750 - elapsed * 14);
+            rg.spawnT = setTimeout(rgSpawnLoop, delay);
+        }
+
+        function rgSpawn() {
+            const arena = document.getElementById('rg-arena');
+            const gold = Math.random() < 0.15;
+            const el = document.createElement('button');
+            el.type = 'button';
+            el.className = 'rg-item' + (gold ? ' rg-gold' : '');
+            const icons = ['⭐', '🚀', '🎈', '🏅', '💎'];
+            el.textContent = gold ? '🌟' : icons[Math.floor(Math.random() * icons.length)];
+            el.dataset.pts = gold ? '3' : '1';
+            el.style.left = (Math.random() * 82 + 3) + '%';
+            el.style.animationDuration = (2.4 + Math.random() * 1.4) + 's';
+            el.addEventListener('pointerdown', e => { e.preventDefault(); rgHit(el); });
+            el.addEventListener('animationend', () => {
+                if (el.parentNode && el.dataset.hit !== '1') {
+                    el.remove();
+                    if (rg.running) { rg.combo = 0; rgUpdateStats(); }
+                }
+            });
+            arena.appendChild(el);
+        }
+
+        function rgCheer(text) {
+            const c = document.getElementById('rg-cheer');
+            c.textContent = text;
+            c.style.opacity = '1';
+            clearTimeout(rg.cheerT);
+            rg.cheerT = setTimeout(() => { c.style.opacity = '0'; }, 900);
+        }
+
+        function rgHit(el) {
+            if (!rg.running || el.dataset.hit === '1') return;
+            el.dataset.hit = '1';
+            const pts = Number(el.dataset.pts) || 1;
+            rg.score += pts;
+            rg.combo++;
+            const arena = document.getElementById('rg-arena');
+            const ar = arena.getBoundingClientRect();
+            const er = el.getBoundingClientRect();
+            const pop = document.createElement('div');
+            pop.className = 'rg-pop';
+            pop.textContent = '+' + pts;
+            pop.style.left = (er.left - ar.left + er.width / 2 - 10) + 'px';
+            pop.style.top = (er.top - ar.top) + 'px';
+            arena.appendChild(pop);
+            setTimeout(() => pop.remove(), 700);
+            el.remove();
+            const cheers = { 5: 'برافو! 👏', 10: 'رائع! 🔥', 15: 'أنت نار! 🔥🔥', 20: 'أسطورة! 👑', 30: 'خرافي! 🤩' };
+            if (cheers[rg.combo]) rgCheer(cheers[rg.combo]);
+            rgUpdateStats();
+        }
+
+        function stopRewardGame() {
+            rg.running = false;
+            clearInterval(rg.tickT);
+            clearTimeout(rg.spawnT);
+            clearTimeout(rg.cheerT);
+        }
+
+        function endRewardGame() {
+            stopRewardGame();
+            const arena = document.getElementById('rg-arena');
+            arena.querySelectorAll('.rg-item').forEach(n => n.remove());
+            const prevBest = rgBest();
+            const isRecord = rg.score > prevBest;
+            if (isRecord) rgSaveBest(rg.score);
+            rgUpdateStats();
+            let msg = 'بداية حلوة! جرّب تاني وهتكسر الرقم 💪';
+            if (rg.score >= 60) msg = 'أسطورة! أنت بطل حقيقي 👑';
+            else if (rg.score >= 40) msg = 'مذهل! سرعتك خرافية 🤩';
+            else if (rg.score >= 20) msg = 'ممتاز! أداء جميل جداً 🌟';
+            const icons = ['🎉', '⭐', '🎊', '🌟', '✨', '🏆'];
+            for (let i = 0; i < 28; i++) {
+                const c = document.createElement('div');
+                c.className = 'rg-conf';
+                c.textContent = icons[i % icons.length];
+                c.style.left = (Math.random() * 92 + 2) + '%';
+                c.style.animationDelay = (Math.random() * 1.2) + 's';
+                arena.appendChild(c);
+                setTimeout(() => c.remove(), 4200);
+            }
+            const ov = document.getElementById('rg-overlay');
+            ov.classList.remove('hidden');
+            ov.innerHTML = `
+                <div class="text-5xl">${isRecord ? '🏆' : '🎉'}</div>
+                <div class="text-3xl font-extrabold">${rg.score} نقطة</div>
+                <div class="text-lg font-bold text-yellow-300">${msg}</div>
+                ${isRecord ? '<div class="text-sm font-bold bg-yellow-400 text-slate-900 px-3 py-1 rounded-full">رقم قياسي جديد! 🔥</div>' : ''}
+                <button type="button" onclick="startRewardGame()" class="px-8 py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-extrabold text-lg rounded-2xl shadow-lg transition">العب تاني 🔁</button>`;
+        }
+
         function retakeExam() {
+            stopRewardGame();
+            document.getElementById('reward-game').classList.add('hidden');
             setupStudentWelcomeScreen(activeStudentExam);
         }
 

@@ -387,6 +387,19 @@
                     </div>
                 </div>
 
+                <!-- تنبيه قبل الاختبار: مراقبة الله وعدم الغش -->
+                <div id="honesty-box" class="max-w-xl mx-auto bg-amber-50 border-2 border-amber-400 rounded-3xl px-5 py-6 sm:px-8 sm:py-7 text-center space-y-3 shadow-md shadow-amber-200/60">
+                    <div class="text-5xl">👁️</div>
+                    <h3 class="text-2xl sm:text-3xl font-extrabold text-amber-900 leading-snug">اللهُ يراك.. فلا تغشّ!</h3>
+                    <p class="text-lg sm:text-xl font-bold text-slate-800 leading-loose">
+                        ربنا شايفك وسامعك وأنت بتحل. حِلّ الاختبار بنفسك وبمجهودك، ولا تغشّ ولا تسأل حد.
+                    </p>
+                    <p class="text-base sm:text-lg font-semibold text-amber-800 leading-relaxed">
+                        قال رسول الله ﷺ: «مَن غَشَّنا فليس مِنّا»
+                    </p>
+                    <p class="text-base sm:text-lg font-extrabold text-emerald-700">توكّل على الله وابدأ.. وربنا يوفقك 🤍</p>
+                </div>
+
                 <!-- إدخال اسم الطالب -->
                 <div class="max-w-md mx-auto space-y-4 pt-2">
                     <div class="text-right">
@@ -734,7 +747,7 @@
         }
         let currentAttemptId = null;
         async function postToTeacher(payload, silent) {
-            if (!activeStudentExam || !activeExamKey || isTeacher) return;
+            if (!activeStudentExam || !activeExamKey || isTeacher || window.__replay) return;
             try {
                 const examId = (await hashPassword(activeExamKey)).slice(0, 12);
                 await window.fbReady;
@@ -2785,6 +2798,41 @@ ${link}`);
         // ===== الاختبار المحلول: لو الطالب نجح فيه قبل كده =====
         function doneEntry() { return activeExamKey ? { key: activeExamKey } : null; }
         function isDone() { return !isTeacher && !!activeExamKey && passedPct(doneEntry()) !== null; }
+        function replayKey(e) { return 'examReplay_' + hash(e.key); }
+        function loadReplay() {
+            try { const r = localStorage.getItem(replayKey(doneEntry())); return r ? JSON.parse(r) : null; } catch (err) { return null; }
+        }
+        // يعرض للطالب الناجح نتيجته وشهادته وألعابه تاني (من غير ما يسمح له يعيد الاختبار)
+        function maybeReplay() {
+            if (!isDone() || !activeStudentExam || window.__replaying) return false;
+            const snap = loadReplay();
+            if (!snap || !snap.answers) return false;
+            try {
+                window.__replaying = true; window.__replay = true;
+                studentAnswers = snap.answers;
+                $('student-name-input').value = snap.name || '';
+                $('student-welcome').classList.add('hidden');
+                window.submitStudentExam(false);
+                if (snap.date) $('cert-date').textContent = snap.date;
+                const old = $('done-banner');
+                if (old && old.parentNode) old.parentNode.removeChild(old);
+                const area = $('student-result-area');
+                const b = document.createElement('div');
+                b.id = 'done-banner';
+                b.className = 'no-print bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 text-center space-y-1';
+                const t1 = document.createElement('p');
+                t1.className = 'text-base font-extrabold text-emerald-800';
+                t1.textContent = '✅ الاختبار ده محلول بالفعل';
+                const t2 = document.createElement('p');
+                t2.className = 'text-sm font-semibold text-emerald-700';
+                t2.textContent = 'دي نتيجتك وشهادتك اللي جبتها قبل كده (' + passedPct(doneEntry()) + '%). مش محتاج تحل الاختبار تاني، كمّل على الاختبار اللي بعده.';
+                b.appendChild(t1); b.appendChild(t2);
+                area.insertBefore(b, area.firstChild);
+                return true;
+            } catch (err) { return false; }
+            finally { window.__replay = false; window.__replaying = false; }
+        }
+
         window.__seqBlockMsg = function () {
             if (isTeacher || !activeExamKey) return '';
             if (isDone()) return '✅ الاختبار ده محلول بالفعل ونجحت فيه بنسبة ' + passedPct(doneEntry()) + '%.';
@@ -2930,6 +2978,7 @@ ${link}`);
             window.setupStudentWelcomeScreen = function () {
                 const r = origSetup.apply(this, arguments);
                 applySeqUI();
+                maybeReplay();
                 return r;
             };
         }
@@ -2952,10 +3001,21 @@ ${link}`);
                     if (old && old.parentNode) old.parentNode.removeChild(old);
                     const i = currentIndex();
                     const pct = parseInt(($('res-percentage') || {}).textContent, 10);
+                    if (!window.__replay) { const ob = $('done-banner'); if (ob && ob.parentNode) ob.parentNode.removeChild(ob); }
+                    const rb = document.querySelector('button[onclick="retakeExam()"]');
+                    if (rb) rb.classList.toggle('hidden', !isTeacher && !!activeExamKey && pct >= PASS);
                     if (!isTeacher && activeExamKey && pct >= PASS) {
                         const cur = i >= 0 ? CATALOG[i] : { key: activeExamKey };
                         const prevBest = passedPct(cur);
                         localStorage.setItem(passKey(cur), String(Math.max(pct, prevBest === null ? 0 : prevBest)));
+                        if (!window.__replay && (prevBest === null || pct >= prevBest)) {
+                            localStorage.setItem(replayKey(cur), JSON.stringify({
+                                name: (($('student-name-input') || {}).value || '').trim() || 'طالب',
+                                answers: studentAnswers,
+                                date: ($('cert-date') || {}).textContent || '',
+                                pct: pct
+                            }));
+                        }
                         const box = document.createElement('div');
                         box.id = 'next-exam-box';
                         box.className = 'no-print bg-brand-50 border border-brand-200 rounded-2xl p-4 text-center space-y-3';
@@ -3037,6 +3097,7 @@ ${link}`);
 
         // الحالة الأولية
         applySeqUI();
+        maybeReplay();
     });
     </script>
     <!-- Firebase: تسجيل نتائج الطلاب (مشروع exams) -->

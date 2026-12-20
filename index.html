@@ -2782,8 +2782,12 @@ ${link}`);
         }
 
         // رسالة المنع لو الاختبار الحالي لسه مقفول بالترتيب (فاضية = مفتوح)
+        // ===== الاختبار المحلول: لو الطالب نجح فيه قبل كده =====
+        function doneEntry() { return activeExamKey ? { key: activeExamKey } : null; }
+        function isDone() { return !isTeacher && !!activeExamKey && passedPct(doneEntry()) !== null; }
         window.__seqBlockMsg = function () {
             if (isTeacher || !activeExamKey) return '';
+            if (isDone()) return '✅ الاختبار ده محلول بالفعل ونجحت فيه بنسبة ' + passedPct(doneEntry()) + '%.';
             const i = currentIndex();
             if (i <= 0 || isUnlocked(i)) return '';
             return 'هذا الاختبار يتفتح بعد نجاحك في «' + CATALOG[i - 1].title + '» بنسبة ' + PASS + '% أو أكثر.';
@@ -2876,6 +2880,32 @@ ${link}`);
             if (b) { b.disabled = true; b.classList.add('opacity-50', 'cursor-not-allowed'); }
             const welcome = $('student-welcome');
             if (!welcome) return;
+            if (isDone()) {
+                const dbox = document.createElement('div');
+                dbox.id = 'seq-box';
+                dbox.className = 'bg-emerald-50 border border-emerald-300 rounded-2xl p-4 text-center space-y-3 mt-4';
+                const t1 = document.createElement('p');
+                t1.className = 'text-base font-extrabold text-emerald-800';
+                t1.textContent = '✅ الاختبار ده محلول بالفعل';
+                const t2 = document.createElement('p');
+                t2.className = 'text-sm font-semibold text-emerald-700 leading-relaxed';
+                const idx = currentIndex();
+                const nextE = idx >= 0 ? CATALOG[idx + 1] : null;
+                t2.textContent = 'نجحت فيه بنسبة ' + passedPct(doneEntry()) + '%، وملوش لزوم تحله تاني. ' +
+                    (nextE ? 'حل الاختبار اللي بعده.' : (idx >= 0 ? '🎉 أنهيت جميع الاختبارات.' : 'اختار اختبارك التالي من قائمة الاختبارات.'));
+                dbox.appendChild(t1);
+                dbox.appendChild(t2);
+                if (nextE || idx < 0) {
+                    const nb = document.createElement('button');
+                    nb.type = 'button';
+                    nb.className = 'px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold rounded-xl transition';
+                    nb.textContent = nextE ? 'حل الاختبار اللي بعده' : 'قائمة الاختبارات';
+                    nb.addEventListener('click', function () { if (nextE) openExam(nextE); else openModal(); });
+                    dbox.appendChild(nb);
+                }
+                welcome.appendChild(dbox);
+                return;
+            }
             const box = document.createElement('div');
             box.id = 'seq-box';
             box.className = 'bg-slate-50 border border-slate-300 rounded-2xl p-4 text-center space-y-3 mt-4';
@@ -2922,15 +2952,16 @@ ${link}`);
                     if (old && old.parentNode) old.parentNode.removeChild(old);
                     const i = currentIndex();
                     const pct = parseInt(($('res-percentage') || {}).textContent, 10);
-                    if (!isTeacher && i >= 0 && pct >= PASS) {
-                        const prevBest = passedPct(CATALOG[i]);
-                        localStorage.setItem(passKey(CATALOG[i]), String(Math.max(pct, prevBest === null ? 0 : prevBest)));
+                    if (!isTeacher && activeExamKey && pct >= PASS) {
+                        const cur = i >= 0 ? CATALOG[i] : { key: activeExamKey };
+                        const prevBest = passedPct(cur);
+                        localStorage.setItem(passKey(cur), String(Math.max(pct, prevBest === null ? 0 : prevBest)));
                         const box = document.createElement('div');
                         box.id = 'next-exam-box';
                         box.className = 'no-print bg-brand-50 border border-brand-200 rounded-2xl p-4 text-center space-y-3';
                         const p = document.createElement('p');
                         p.className = 'text-sm font-bold text-brand-900';
-                        const next = CATALOG[i + 1];
+                        const next = i >= 0 ? CATALOG[i + 1] : null;
                         if (next) {
                             p.textContent = '🎉 أحسنت! اختبارك التالي أصبح متاحاً.';
                             box.appendChild(p);
@@ -2941,7 +2972,7 @@ ${link}`);
                             b.addEventListener('click', function () { openExam(next); });
                             box.appendChild(b);
                         } else {
-                            p.textContent = '🎉 ما شاء الله! أنهيت جميع الاختبارات.';
+                            p.textContent = i >= 0 ? '🎉 ما شاء الله! أنهيت جميع الاختبارات.' : '🎉 أحسنت! اجتزت الاختبار بنجاح.';
                             box.appendChild(p);
                         }
                         const anchor = $('wa-box') || $('certificate-area');

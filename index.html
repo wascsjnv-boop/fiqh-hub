@@ -808,6 +808,30 @@
             renderResults();
         }
 
+        function buildAnswersHtml(r) {
+            const d = Array.isArray(r.details) ? r.details : null;
+            if (!d || !d.length) return '<p class="text-xs text-slate-400 mt-3">تفاصيل الأسئلة غير متاحة لهذه النتيجة (سُجّلت قبل التحديث).</p>';
+            return '<div class="mt-4 space-y-3"><h4 class="font-extrabold text-slate-800 text-sm">📝 أسئلة الطالب وإجاباته</h4>' + d.map((q, i) => {
+                const none = q.s === -1 || q.s == null;
+                const ok = !none && q.s === q.c;
+                const opts = (q.o || []).map((o, k) => {
+                    const isC = k === q.c, isS = k === q.s;
+                    let cls = 'border-slate-200 bg-white text-slate-700', tag = '';
+                    if (isC) { cls = 'border-emerald-400 bg-emerald-50 text-emerald-800 font-bold'; tag = isS ? '✓ اختار الطالب (صحيحة)' : '✓ الإجابة الصحيحة'; }
+                    else if (isS) { cls = 'border-red-400 bg-red-50 text-red-700 font-bold'; tag = '✗ اختيار الطالب'; }
+                    return `<div class="text-sm border rounded-lg px-3 py-1.5 flex items-center justify-between gap-2 ${cls}"><span>${escapeHtml(o)}</span><span class="text-xs shrink-0">${tag}</span></div>`;
+                }).join('');
+                return `<div class="bg-white border border-slate-200 border-r-4 ${ok ? 'border-r-emerald-500' : 'border-r-red-500'} rounded-xl p-3 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="font-bold text-slate-800 text-sm">${i + 1}. ${escapeHtml(q.t)}</div>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">${ok ? '+' + escapeHtml(q.p) : '0 / ' + escapeHtml(q.p)}</span>
+                    </div>
+                    ${none ? '<div class="text-xs text-red-600 font-semibold">لم يُجب الطالب عن هذا السؤال</div>' : ''}
+                    <div class="space-y-1">${opts}</div>
+                </div>`;
+            }).join('') + '</div>';
+        }
+
         function renderResults() {
             const id = document.getElementById('results-exam-select').value;
             const rows = allResults.filter(r => r.examId === id)
@@ -855,6 +879,7 @@
                             ${detail('الإجابات الصحيحة', inProgress ? '—' : escapeHtml(r.correct) + ' من ' + escapeHtml(r.count))}
                             ${detail('طريقة التسليم', inProgress ? '—' : (r.auto ? 'تلقائي (انتهى الوقت)' : 'يدوي'))}
                         </div>
+                        ${inProgress ? '' : buildAnswersHtml(r)}
                     </td>
                 </tr>`;
             }).join('');
@@ -1658,7 +1683,14 @@ ${link}`);
                 percentage,
                 correct: correctCount,
                 count: activeStudentExam.questions.length,
-                auto: !!autoSubmitted
+                auto: !!autoSubmitted,
+                details: activeStudentExam.questions.map((q, i) => ({
+                    t: q.text,
+                    o: q.options,
+                    c: q.correctIndex,
+                    s: studentAnswers[i] === undefined ? -1 : studentAnswers[i],
+                    p: parseInt(q.points, 10) || 1
+                }))
             });
 
             document.getElementById('cert-student-name').textContent = studentName;
@@ -3197,7 +3229,24 @@ ${link}`);
                     auto: !!p.auto
                 };
             }
-            await setDoc(doc(db, 'results', id), data, { merge: true });
+            let details = null;
+            if (p.type !== 'start' && Array.isArray(p.details)) {
+                details = p.details.slice(0, 300).map(q => ({
+                    t: String(q.t || '').slice(0, 600),
+                    o: (Array.isArray(q.o) ? q.o : []).slice(0, 8).map(o => String(o).slice(0, 300)),
+                    c: Number(q.c) || 0,
+                    s: Number.isInteger(q.s) ? q.s : -1,
+                    p: Number(q.p) || 1
+                }));
+            }
+            try {
+                await setDoc(doc(db, 'results', id), details ? { ...data, details } : data, { merge: true });
+            } catch (e) {
+                // لو قواعد Firestore رفضت الحقل الإضافي، نحفظ الدرجة وحدها على الأقل
+                if (details && e && String(e.code || '').includes('permission-denied')) {
+                    await setDoc(doc(db, 'results', id), data, { merge: true });
+                } else { throw e; }
+            }
         };
 
         window.fbLoadResults = async function (pw) {

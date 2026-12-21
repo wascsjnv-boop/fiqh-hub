@@ -217,6 +217,8 @@
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div class="sm:col-span-2">
                                 <label class="block text-sm font-semibold text-slate-700 mb-1.5">عنوان الاختبار <span class="text-red-500">*</span></label>
+                                <input type="text" id="exam-subject" list="subjects-list" placeholder="اسم المادة (مثال: الفقه)" class="w-full px-4 py-2.5 mb-2 rounded-xl border border-slate-300">
+                                <datalist id="subjects-list"></datalist>
                                 <input type="text" id="exam-title" placeholder="مثال: اختبار الفصل الأول في العلوم" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition">
                             </div>
                             <div>
@@ -3020,6 +3022,12 @@ ${link}`);
         const CATALOG = (Array.isArray(window.EXAMS_CATALOG) ? window.EXAMS_CATALOG : [])
             .filter(function (e) { return e && typeof e.key === 'string' && e.key; });
         const $ = function (id) { return document.getElementById(id); };
+        // تجميع الاختبارات حسب المادة (بنفس ترتيب ظهورها في exams.js)
+        const subjectOf = function (e) { return (e.subject || '').trim() || 'عام'; };
+        const SUBJECTS = Array.from(new Set(CATALOG.map(subjectOf)));
+        CATALOG.sort(function (a, b) { return SUBJECTS.indexOf(subjectOf(a)) - SUBJECTS.indexOf(subjectOf(b)); });
+        let openSubject = null;
+        SUBJECTS.forEach(function (name) { const o = document.createElement('option'); o.value = name; $('subjects-list').appendChild(o); });
 
         function hash(str) {
             let x = 5381;
@@ -3037,7 +3045,7 @@ ${link}`);
             return activeExamKey ? CATALOG.findIndex(function (e) { return e.key === activeExamKey; }) : -1;
         }
         function isUnlocked(i) {
-            return isTeacher || i === 0 || passedPct(CATALOG[i - 1]) !== null;
+            return isTeacher || i === 0 || subjectOf(CATALOG[i - 1]) !== subjectOf(CATALOG[i]) || passedPct(CATALOG[i - 1]) !== null;
         }
         function fmt(ms) {
             const s = Math.floor(ms / 1000);
@@ -3157,6 +3165,26 @@ ${link}`);
                 list.appendChild(p);
                 return;
             }
+            const current = CATALOG[currentIndex()];
+            if (SUBJECTS.indexOf(openSubject) < 0) openSubject = current ? subjectOf(current) : SUBJECTS[0];
+            const tabs = document.createElement('div');
+            tabs.className = 'flex flex-wrap gap-2';
+            const showSubject = function () {
+                Array.from(list.querySelectorAll('[data-subject]')).forEach(function (el) {
+                    const on = el.dataset.subject === openSubject;
+                    if (el.tagName === 'BUTTON') el.className = 'px-4 py-2 rounded-full text-sm font-bold border ' + (on ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300');
+                    else el.classList.toggle('hidden', !on);
+                });
+            };
+            SUBJECTS.forEach(function (name) {
+                const tab = document.createElement('button');
+                tab.type = 'button';
+                tab.dataset.subject = name;
+                tab.textContent = name;
+                tab.addEventListener('click', function () { openSubject = name; showSubject(); });
+                tabs.appendChild(tab);
+            });
+            list.appendChild(tabs);
             for (let i = 0; i < CATALOG.length; i++) {
                 const e = CATALOG[i];
                 const pct = passedPct(e);
@@ -3176,13 +3204,15 @@ ${link}`);
 
                 const num = document.createElement('div');
                 num.className = 'w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-600 text-sm font-bold flex items-center justify-center';
-                num.textContent = String(i + 1);
+                const number = CATALOG.slice(0, i + 1).filter(function (x) { return subjectOf(x) === subjectOf(e); }).length;
+                num.textContent = String(number);
+                row.dataset.subject = subjectOf(e);
 
                 const info = document.createElement('div');
                 info.className = 'flex-1 min-w-0';
                 const t = document.createElement('div');
                 t.className = 'text-sm font-bold text-slate-800 truncate';
-                t.textContent = e.title || ('الاختبار ' + (i + 1));
+                t.textContent = e.title || ('الاختبار ' + number);
                 const st = document.createElement('div');
                 st.className = 'text-xs mt-0.5 ';
                 if (pct !== null) { st.className += 'text-emerald-600 font-semibold'; st.textContent = '✅ نجحت (' + pct + '%)'; }
@@ -3205,6 +3235,7 @@ ${link}`);
                 }
                 list.appendChild(row);
             }
+            showSubject();
         }
         function openModal() { $('catalog-modal').classList.remove('hidden'); renderList(); }
         function closeModal() { $('catalog-modal').classList.add('hidden'); }
@@ -3348,7 +3379,8 @@ ${link}`);
             const decoded = decodeExamData(key);
             const title = $('exam-title').value.trim();
             if (!decoded || decoded.title !== title) return;
-            const entry = '    { title: ' + JSON.stringify(title) + ', key: ' + JSON.stringify(key) + ' },';
+            const subject = $('exam-subject').value.trim() || 'عام';
+            const entry = '    { subject: ' + JSON.stringify(subject) + ', title: ' + JSON.stringify(title) + ', key: ' + JSON.stringify(key) + ' },';
             let box = $('catalog-entry-box');
             if (!box) {
                 box = document.createElement('div');

@@ -177,6 +177,13 @@
         <!-- 1. قسم لوحة المعلم (إنشاء وإدارة الاختبارات) -->
         <!-- ========================================== -->
         <section id="teacher-view" class="hidden space-y-8">
+            <div id="teacher-games" class="no-print">
+                <button type="button" onclick="toggleTGames()" class="w-full bg-gradient-to-l from-fuchsia-600 via-indigo-600 to-sky-600 hover:brightness-110 text-white rounded-2xl p-5 shadow-lg flex items-center justify-between gap-3 transition">
+                    <span class="flex items-center gap-3"><span class="text-5xl">🎮</span><span class="text-right"><span class="block text-xl sm:text-2xl font-extrabold">ركن الألعاب</span><span class="block text-sm text-indigo-100">كل الألعاب مفتوحة للمعلم 🎉</span></span></span>
+                    <span id="games-t-arrow" class="text-2xl font-bold">▼</span>
+                </button>
+                <div id="games-t-wrap" class="hidden pt-3"><div id="games-t-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div></div>
+            </div>
             
             <!-- ترويسة وإرشادات النشر -->
             <div class="bg-gradient-to-l from-brand-600 to-indigo-700 rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
@@ -594,6 +601,7 @@
                             <div class="font-extrabold text-slate-800 text-sm sm:text-base">سباق الحساب</div>
                             <div class="text-xs text-slate-500 mt-0.5">سرعة بديهة</div>
                         </button>
+                        <div id="games-new-grid" class="contents"></div>
                         </div>
                     </div>
                 </div>
@@ -649,6 +657,7 @@
                     <div id="bq-root" class="relative max-w-md mx-auto bg-white rounded-2xl border border-emerald-200 shadow-sm p-4 sm:p-5 overflow-hidden text-right"></div>
                 </div>
 
+                <div id="reward-gamex" class="hidden no-print bg-white border-2 border-indigo-200 rounded-2xl p-4 space-y-3 text-center"></div>
                 <!-- لعبة 4: ذاكرة الألوان -->
                 <div id="reward-game4" class="hidden no-print bg-gradient-to-l from-pink-50 to-orange-50 border-2 border-pink-300 rounded-2xl p-4 sm:p-6 space-y-4 text-center">
                     <div class="space-y-1">
@@ -2523,6 +2532,7 @@ ${link}`);
         let currentGame = 0;
 
         function toggleGamesHub() {
+            renderNewGames();
             const w = document.getElementById('games-grid-wrap');
             w.classList.toggle('hidden');
             document.getElementById('games-hub-arrow').textContent = w.classList.contains('hidden') ? '▼' : '▲';
@@ -2530,6 +2540,7 @@ ${link}`);
 
         function openGame(n) {
             const g = GAMES[n]; if (!g) return;
+            if (n > 5) { try { localStorage.setItem("ngSeen", String(Math.max(+localStorage.getItem("ngSeen") || 0, n - 5))); } catch (e) {} }
             closeGame();
             currentGame = n;
             Object.values(GAMES).forEach(x => document.getElementById(x.panel).classList.add('hidden'));
@@ -2553,6 +2564,282 @@ ${link}`);
             currentGame = 0;
         }
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && currentGame) closeGame(); });
+
+        // ==========================================
+        // ألعاب جديدة: كل اختبار ينجح فيه الطالب يفتح له لعبة جديدة
+        // ==========================================
+        const NGM = [
+            { k: 'seq',  e: '🔢', n: 'كمّل المتتالية', d: 'ذكاء أرقام',   c: 'border-sky-300' },
+            { k: 'xo',   e: '❌', n: 'إكس أو',         d: 'ضد الكمبيوتر', c: 'border-rose-300' },
+            { k: 'scr',  e: '🔤', n: 'رتّب الحروف',    d: 'كلمات مبعثرة', c: 'border-violet-300' },
+            { k: 'mem',  e: '🃏', n: 'ورق الذاكرة',    d: 'طابق الصور',   c: 'border-teal-300' },
+            { k: 'rx',   e: '⚡', n: 'سرعة الاستجابة', d: 'اختبر ردّ فعلك', c: 'border-yellow-300' },
+            { k: 'ord',  e: '🔟', n: 'الأرقام بالترتيب', d: 'تحدي السرعة', c: 'border-lime-300' },
+            { k: 'mole', e: '🐹', n: 'اضرب الخلد',     d: 'تركيز وسرعة',  c: 'border-fuchsia-300' },
+            { k: 'odd',  e: '🔍', n: 'اللي مختلف',     d: 'دقة ملاحظة',   c: 'border-cyan-300' },
+            { k: 'gn',   e: '🎯', n: 'خمّن الرقم',     d: 'منطق وتخمين',  c: 'border-red-300' },
+            { k: 'lo',   e: '💡', n: 'طفّي الأنوار',   d: 'لغز منطقي',    c: 'border-blue-300' },
+            { k: 'add', e: '➕', n: 'جمع سريع', d: 'حساب ذهني', c: 'border-orange-300' },
+            { k: 'mul', e: '✖️', n: 'جدول الضرب', d: 'سرعة بديهة', c: 'border-pink-300' },
+            { k: 'cmp', e: '⚖️', n: 'الأكبر', d: 'قارن واختار', c: 'border-indigo-300' },
+            { k: 'tf', e: '✅', n: 'صح ولا غلط', d: 'راجع المعادلة', c: 'border-emerald-300' },
+            { k: 'stroop', e: '🌈', n: 'ألوان مخادعة', d: 'تركيز', c: 'border-amber-300' },
+            { k: 'cnt', e: '🧮', n: 'عدّ الإيموجي', d: 'دقة وعدّ', c: 'border-purple-300' },
+            { k: 'oddw', e: '🧩', n: 'الكلمة الشاذة', d: 'ذكاء لغوي', c: 'border-green-300' },
+            { k: 'opp', e: '🔄', n: 'الأضداد', d: 'لغة', c: 'border-sky-300' },
+            { k: 'isl', e: '🕌', n: 'معلومات إسلامية', d: 'اختبر معلوماتك', c: 'border-rose-300' },
+            { k: 'gk', e: '🌍', n: 'ثقافة عامة', d: 'معلومات', c: 'border-teal-300' },
+            { k: 'pat', e: '🔴', n: 'الشكل التالي', d: 'ذكاء وأنماط', c: 'border-orange-300' },
+            { k: 'miss', e: '❓', n: 'الرقم الناقص', d: 'حساب', c: 'border-pink-300' },
+            { k: 'rps', e: '✊', n: 'حجر ورقة مقص', d: 'ضد الكمبيوتر', c: 'border-indigo-300' },
+            { k: 'hang', e: '🪢', n: 'خمّن الكلمة', d: 'حروف', c: 'border-emerald-300' },
+            { k: 'slide', e: '🧱', n: 'لغز الأرقام', d: 'رتّب المربعات', c: 'border-amber-300' },
+            { k: 'dm', e: '🧠', n: 'ذاكرة الأرقام', d: 'احفظ واكتب', c: 'border-purple-300' },
+            { k: 'cps', e: '👆', n: 'سرعة الضغط', d: '10 ثواني', c: 'border-green-300' },
+            { k: 'hl', e: '🎴', n: 'أعلى ولا أقل', d: 'توقّع', c: 'border-sky-300' },
+            { k: 'snake', e: '🐍', n: 'الثعبان', d: 'كلّ التفاح', c: 'border-rose-300' },
+            { k: 'bal', e: '🎈', n: 'فرقعة البالونات', d: 'سرعة وتركيز', c: 'border-teal-300' }
+        ];
+        NGM.forEach((g, i) => { GAMES[6 + i] = { panel: 'reward-gamex', title: g.e + ' ' + g.n, init: () => NG.start(g.k), stop: () => NG.stop() }; });
+
+        function passedCount() {
+            try { let c = 0; for (let i = 0; i < localStorage.length; i++) { if ((localStorage.key(i) || '').startsWith('examPass_')) c++; } return c; } catch (e) { return 0; }
+        }
+        function renderNewGames() {
+            const box = document.getElementById('games-new-grid'); if (!box) return;
+            const all = typeof isTeacher !== 'undefined' && isTeacher;
+            const un = all ? NGM.length : Math.min(passedCount(), NGM.length);
+            let seen = 0; try { seen = +localStorage.getItem('ngSeen') || 0; } catch (e) {}
+            let h = '';
+            if (!all && un > seen) h += `<div class="col-span-full bg-amber-100 border-2 border-amber-300 rounded-xl p-3 text-sm font-extrabold text-amber-800">🎉 فتحت ${un - seen > 1 ? (un - seen) + ' ألعاب جديدة' : 'لعبة جديدة'}! دوّر على علامة «جديد»</div>`;
+            NGM.slice(0, un).forEach((g, i) => {
+                h += `<button type="button" onclick="openGame(${6 + i})" class="relative bg-white hover:bg-slate-50 border-2 ${g.c} rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition active:scale-95">${(!all && i >= seen) ? '<span class="absolute top-1 left-1 bg-red-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">جديد</span>' : ''}<div class="text-4xl mb-1">${g.e}</div><div class="font-extrabold text-slate-800 text-sm sm:text-base">${g.n}</div><div class="text-xs text-slate-500 mt-0.5">${g.d}</div></button>`;
+            });
+            if (un < NGM.length) h += `<div class="col-span-full bg-slate-100 border-2 border-dashed border-slate-300 rounded-xl p-3 text-sm font-bold text-slate-500">🔒 لعبة جديدة بتتفتح لما تنجح في الاختبار الجاي (${un} من ${NGM.length})</div>`;
+            box.innerHTML = h;
+        }
+
+        const NG = {
+            t: [],
+            stop() { this.t.forEach(i => { clearInterval(i); clearTimeout(i); }); this.t = []; },
+            iv(f, m) { const i = setInterval(f, m); this.t.push(i); return i; },
+            to(f, m) { const i = setTimeout(f, m); this.t.push(i); return i; },
+            best(k, v, hi) { try { const o = +localStorage.getItem('ngb' + k) || 0; if (!o || (hi ? v > o : v < o)) { localStorage.setItem('ngb' + k, v); return v; } return o; } catch (e) { return v; } },
+            start(k) {
+                this.stop();
+                const r = document.getElementById('reward-gamex');
+                r.innerHTML = '<div id="ng-s" class="font-bold text-slate-700 min-h-[1.5rem] text-sm"></div><div id="ng-b"></div><button id="ng-r" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm">🔄 من الأول</button>';
+                NG.g[k](r.querySelector('#ng-b'), t => { r.querySelector('#ng-s').innerHTML = t; });
+                r.querySelector('#ng-r').onclick = () => NG.start(k);
+            }
+        };
+        const ngBtn = 'py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-800 text-xl';
+
+        const rnd = n => Math.random() * n | 0, shuf = a => [...a].sort(() => Math.random() - .5);
+        const numO = a => { const o = new Set([a]); while (o.size < 4) { const v = a + rnd(11) - 5; if (v >= 0) o.add(v); } return shuf(o); };
+        const pk = (a, P) => shuf([a, ...shuf(P.filter(x => x != a)).slice(0, 3)]);
+        const tv = P => { let q = []; return () => { if (!q.length) q = shuf(P); const i = q.pop(); return { q: i[0], a: i[1], o: shuf(i.slice(1)) }; }; };
+        const Q = (gen, R = 8) => (b, say) => {
+            let n = 0, sc = 0, a;
+            const nx = () => {
+                if (n == R) { b.onclick = null; b.innerHTML = '<div class="text-5xl">' + (sc >= R * .75 ? '🏆' : '💪') + '</div>'; say(`🏁 نتيجتك ${sc} من ${R}`); return; }
+                const g = gen(); a = g.a; say(`السؤال ${n + 1} من ${R} • نقاطك ${sc}`);
+                b.innerHTML = `<div class="text-2xl font-extrabold text-indigo-700 my-4 leading-relaxed" ${g.s || ''}>${g.q}</div><div class="grid grid-cols-2 gap-3">${g.o.map(v => `<button data-v="${v}" class="${ngBtn}">${v}</button>`).join('')}</div>`;
+            };
+            b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el) return; if (el.dataset.v == a) sc++; n++; nx(); };
+            nx();
+        };
+        NG.g = {
+            seq(b, say) {
+                let n = 0, sc = 0, ans;
+                const nx = () => {
+                    if (n == 8) { b.onclick = null; b.innerHTML = '<div class="text-5xl">' + (sc >= 6 ? '🏆' : '💪') + '</div>'; say(`🏁 نتيجتك ${sc} من 8`); return; }
+                    const t = Math.random() * 4 | 0, a = 1 + Math.random() * 5 | 0, d = 2 + Math.random() * 5 | 0, s = [];
+                    for (let i = 0; i < 6; i++) s.push(t == 0 ? a + d * i : t == 1 ? a * 2 ** i : t == 2 ? (a + i) ** 2 : i == 0 ? a : i == 1 ? a + 1 : s[i - 1] + s[i - 2]);
+                    ans = s[5]; const o = new Set([ans]);
+                    while (o.size < 4) { const v = ans + (Math.random() * 11 - 5 | 0); if (v > 0) o.add(v); }
+                    say(`السؤال ${n + 1} من 8 • نقاطك ${sc}`);
+                    b.innerHTML = `<div class="text-2xl font-extrabold text-indigo-700 my-4" dir="ltr">${s.slice(0, 5).join(' , ')} , ?</div><div class="grid grid-cols-2 gap-3">${[...o].sort(() => Math.random() - .5).map(v => `<button data-v="${v}" class="${ngBtn}">${v}</button>`).join('')}</div>`;
+                };
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el) return; if (+el.dataset.v === ans) sc++; n++; nx(); };
+                nx();
+            },
+            xo(b, say) {
+                const p = Array(9).fill(''), L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; let end = false, bz = false;
+                const W = q => { for (const [x, y, z] of L) if (q[x] && q[x] == q[y] && q[x] == q[z]) return q[x]; return q.every(v => v) ? 'D' : null; };
+                const mm = (q, t) => { const w = W(q); if (w) return w == 'O' ? 1 : w == 'X' ? -1 : 0; let r = t == 'O' ? -2 : 2; for (let i = 0; i < 9; i++) if (!q[i]) { q[i] = t; const v = mm(q, t == 'O' ? 'X' : 'O'); q[i] = ''; r = t == 'O' ? Math.max(r, v) : Math.min(r, v); } return r; };
+                const rd = () => { b.innerHTML = '<div class="grid grid-cols-3 gap-2">' + p.map((v, i) => `<button data-v="${i}" class="h-20 rounded-xl bg-slate-100 text-4xl font-extrabold ${v == 'X' ? 'text-indigo-600' : 'text-rose-600'}">${v}</button>`).join('') + '</div>'; };
+                const fin = () => { const w = W(p); if (!w) return false; end = true; say(w == 'X' ? '🏆 كسبت!' : w == 'O' ? '😅 الكمبيوتر كسب' : '🤝 تعادل'); return true; };
+                const cpu = () => { const f = [...p.keys()].filter(i => !p[i]); let m; if (Math.random() < .3) m = f[Math.random() * f.length | 0]; else { let bs = -2; f.forEach(i => { p[i] = 'O'; const v = mm(p, 'X'); p[i] = ''; if (v > bs) { bs = v; m = i; } }); } p[m] = 'O'; rd(); fin() || say('دورك ✖️'); };
+                say('أنت ✖️ والكمبيوتر ⭕ • ابدأ'); rd();
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el || end || bz) return; const i = +el.dataset.v; if (p[i]) return; p[i] = 'X'; rd(); if (!fin()) { bz = true; NG.to(() => { bz = false; cpu(); }, 350); } };
+            },
+            scr(b, say) {
+                const W = ['مسجد','قرآن','صلاة','رمضان','زكاة','حديث','الكعبة','مدينة','إيمان','صيام','عمرة','سجدة'].sort(() => Math.random() - .5).slice(0, 6); let n = 0, sc = 0, w;
+                const sh = s => { let a; do { a = [...s].sort(() => Math.random() - .5).join(''); } while (a == s); return a; };
+                const nx = () => {
+                    if (n == 6) { b.onclick = null; b.innerHTML = '<div class="text-5xl">📖</div>'; say(`🏁 نتيجتك ${sc} من 6`); return; }
+                    w = W[n]; say(`كلمة ${n + 1} من 6 • نقاطك ${sc}`);
+                    b.innerHTML = `<div class="text-3xl font-extrabold text-indigo-700 my-3 tracking-widest">${[...sh(w)].join(' ')}</div><input id="ng-i" class="w-full p-3 rounded-xl border-2 border-slate-300 text-center text-xl" placeholder="اكتب الكلمة الصحيحة"><div class="flex gap-2 mt-3"><button data-v="ok" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold">تأكيد</button><button data-v="skip" class="flex-1 py-2.5 rounded-xl bg-slate-200 font-bold">تخطي</button></div>`;
+                };
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el) return; if (el.dataset.v == 'skip') { n++; nx(); } else { const i = b.querySelector('#ng-i'); if (i.value.trim() == w) { sc++; n++; nx(); } else { say('❌ غلط، جرّب تاني'); i.value = ''; } } };
+                nx();
+            },
+            mem(b, say) {
+                const E = ['🐪','🕌','🌙','⭐','📖','🌴','☀️','🕋'], d = [...E, ...E].sort(() => Math.random() - .5); let open = [], done = 0, mv = 0, lock = false;
+                const cl = 'h-16 rounded-xl text-3xl font-extrabold ', C = 'bg-indigo-500 text-white', O = 'bg-amber-100 text-slate-800';
+                b.innerHTML = '<div class="grid grid-cols-4 gap-2">' + d.map((e, i) => `<button data-v="${i}" class="${cl}${C}">❓</button>`).join('') + '</div>';
+                say('طابق كل الصور • حركات: 0');
+                b.onclick = e => {
+                    const el = e.target.closest('[data-v]'); if (!el || lock || el.dataset.d || open.includes(el)) return;
+                    el.textContent = d[el.dataset.v]; el.className = cl + O; open.push(el);
+                    if (open.length == 2) {
+                        mv++; const [x, y] = open;
+                        if (x.textContent == y.textContent) { x.dataset.d = y.dataset.d = 1; done++; open = []; say(done == 8 ? `🏆 كسبت في ${mv} حركة • أفضل: ${NG.best('mem', mv, false)}` : `حركات: ${mv}`); }
+                        else { lock = true; say(`حركات: ${mv}`); NG.to(() => { [x, y].forEach(z => { z.textContent = '❓'; z.className = cl + C; }); open = []; lock = false; }, 700); }
+                    }
+                };
+            },
+            rx(b, say) {
+                b.innerHTML = '<button id="ng-x" type="button"></button>';
+                const x = b.querySelector('#ng-x'); let S = 0, tm = 0, rd = 0, sum = 0;
+                const paint = (c, t) => { x.className = 'w-full h-48 rounded-2xl text-white text-2xl font-extrabold ' + c; x.textContent = t; };
+                say('دوس أول ما تشوف الأخضر • 5 جولات'); paint('bg-indigo-500', 'اضغط للبدء');
+                x.onclick = () => {
+                    if (S == 0) { S = 1; paint('bg-red-500', 'استنى الأخضر...'); NG.to(() => { S = 2; tm = Date.now(); paint('bg-emerald-500', 'دوس دلوقتي!'); }, 1000 + Math.random() * 2500); }
+                    else if (S == 1) { S = 0; NG.stop(); paint('bg-amber-500', 'بدري! 😅 اضغط وحاول تاني'); }
+                    else { const ms = Date.now() - tm; rd++; sum += ms; S = 0; if (rd == 5) { const avg = Math.round(sum / 5); say(`⚡ متوسطك ${avg} م.ث • أفضل: ${NG.best('rx', avg, false)}`); paint('bg-indigo-500', '🔄 العب تاني'); rd = 0; sum = 0; } else { say(`جولة ${rd}/5 • ${ms} م.ث`); paint('bg-indigo-500', 'اضغط للجولة التالية'); } }
+                };
+            },
+            ord(b, say) {
+                const N = 16; let nx = 1, t0 = 0;
+                const d = [...Array(N)].map((_, i) => i + 1).sort(() => Math.random() - .5);
+                b.innerHTML = '<div class="grid grid-cols-4 gap-2">' + d.map(v => `<button data-v="${v}" class="h-16 rounded-xl bg-sky-100 text-slate-800 text-2xl font-extrabold">${v}</button>`).join('') + '</div>';
+                say('دوس الأرقام من 1 لحد 16 بالترتيب');
+                b.onclick = e => {
+                    const el = e.target.closest('[data-v]'); if (!el || nx > N) return; const v = +el.dataset.v; if (!t0) t0 = Date.now();
+                    if (v == nx) { el.style.opacity = .2; nx++; if (nx > N) { const s = +((Date.now() - t0) / 1000).toFixed(1); say(`🏆 خلصت في ${s} ثانية • أفضل: ${NG.best('ord', s, false)}`); } else say(`التالي: ${nx}`); }
+                    else { el.style.background = '#fca5a5'; NG.to(() => { el.style.background = ''; }, 250); }
+                };
+            },
+            mole(b, say) {
+                let sc = 0, tl = 30, cur = -1;
+                b.innerHTML = '<div class="grid grid-cols-3 gap-2">' + [...Array(9)].map((_, i) => `<button data-v="${i}" class="h-20 rounded-xl bg-amber-100 text-4xl"></button>`).join('') + '</div>';
+                const cells = [...b.querySelectorAll('button')];
+                const show = () => { cells.forEach(c => c.textContent = ''); cur = Math.random() * 9 | 0; cells[cur].textContent = '🐹'; };
+                say(`⏱ ${tl} ث • 🔨 0`); show(); NG.iv(show, 800);
+                NG.iv(() => { tl--; say(`⏱ ${tl} ث • 🔨 ${sc}`); if (tl <= 0) { NG.stop(); b.onclick = null; cells.forEach(c => c.textContent = ''); say(`⏰ خلص! نقاطك ${sc} • أفضل: ${NG.best('mole', sc, true)}`); } }, 1000);
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (el && +el.dataset.v == cur) { sc++; el.textContent = '💥'; cur = -1; } };
+            },
+            odd(b, say) {
+                const P = [['🙂','🙃'],['🍎','🍅'],['🐶','🐱'],['🌕','🌖'],['😀','😃'],['🕌','🏛️'],['🐔','🐥'],['🍋','🌕']]; let sc = 0, tl = 40, o;
+                const nx = () => { const n = Math.min(7, 3 + (sc / 3 | 0)), p = P[Math.random() * P.length | 0], q = Math.random() < .5 ? p : [p[1], p[0]]; o = Math.random() * n * n | 0; b.innerHTML = `<div class="grid gap-1" style="grid-template-columns:repeat(${n},1fr)">` + [...Array(n * n)].map((_, i) => `<button data-v="${i}" class="text-2xl sm:text-3xl p-1 rounded-lg bg-slate-100">${i == o ? q[1] : q[0]}</button>`).join('') + '</div>'; };
+                say('لاقي الشكل المختلف! (الغلط بيخصم ثانيتين)'); nx();
+                NG.iv(() => { tl--; say(`⏱ ${tl} ث • ✅ ${sc}`); if (tl <= 0) { NG.stop(); b.onclick = null; b.innerHTML = '<div class="text-5xl">🔍</div>'; say(`⏰ خلص! لقيت ${sc} • أفضل: ${NG.best('odd', sc, true)}`); } }, 1000);
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el) return; if (+el.dataset.v == o) { sc++; nx(); } else tl = Math.max(1, tl - 2); };
+            },
+            gn(b, say) {
+                const T = Math.random() * 100 + 1 | 0; let tr = 7;
+                b.innerHTML = '<input id="ng-i" type="number" class="w-full p-3 rounded-xl border-2 border-slate-300 text-center text-xl" placeholder="اكتب رقم من 1 لـ 100"><button data-v="g" class="w-full mt-3 py-2.5 rounded-xl bg-indigo-600 text-white font-bold">جرّب</button>';
+                say('خمّن الرقم من 1 لـ 100 • عندك 7 محاولات');
+                b.onclick = e => {
+                    if (!e.target.closest('[data-v]') || tr <= 0) return; const i = b.querySelector('#ng-i'), v = +i.value;
+                    if (!v || v < 1 || v > 100) return say('اكتب رقم من 1 لـ 100'); tr--; i.value = '';
+                    if (v == T) { say(`🏆 صح! الرقم ${T}`); tr = 0; } else if (tr == 0) say(`💔 خلصت المحاولات، الرقم كان ${T}`); else say(`${v < T ? '⬆️ الرقم أكبر' : '⬇️ الرقم أصغر'} • باقي ${tr}`);
+                };
+            },
+            lo(b, say) {
+                const g = Array(16).fill(0); let mv = 0;
+                const tg = i => { [i, i % 4 ? i - 1 : -1, i % 4 < 3 ? i + 1 : -1, i - 4, i + 4].forEach(j => { if (j >= 0 && j < 16) g[j] ^= 1; }); };
+                for (let k = 0; k < 12; k++) tg(Math.random() * 16 | 0); if (g.every(x => !x)) tg(5);
+                const rd = () => { b.innerHTML = '<div class="grid grid-cols-4 gap-2">' + g.map((x, i) => `<button data-v="${i}" class="h-16 rounded-xl ${x ? 'bg-yellow-300' : 'bg-slate-700'} text-2xl">${x ? '💡' : ''}</button>`).join('') + '</div>'; };
+                say('طفّي كل الأنوار! الضغطة بتغيّر المربع والمجاورين له'); rd();
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el) return; tg(+el.dataset.v); mv++; rd(); if (g.every(x => !x)) { say(`🏆 طفّيتها في ${mv} حركة`); b.onclick = null; } else say(`حركات: ${mv}`); };
+            },
+            add: Q(() => { const x = 10 + rnd(90), y = 10 + rnd(90); return { q: `${x} + ${y} = ؟`, a: x + y, o: numO(x + y), s: 'dir="ltr"' }; }),
+            mul: Q(() => { const x = 2 + rnd(11), y = 2 + rnd(11); return { q: `${x} × ${y} = ؟`, a: x * y, o: numO(x * y), s: 'dir="ltr"' }; }),
+            cmp: Q(() => { let x, y, p, r, A, B; do { x = 2 + rnd(9); y = 2 + rnd(9); p = 10 + rnd(60); r = 10 + rnd(60); A = x * y; B = p + r; } while (A == B); const sa = `${x} × ${y}`, sb = `${p} + ${r}`; return { q: 'أيهما أكبر؟', a: A > B ? sa : sb, o: [sa, sb] }; }),
+            tf: Q(() => { const x = 1 + rnd(20), y = 1 + rnd(20), t = rnd(2), z = x + y + (t ? 0 : (rnd(2) ? 1 : -1) * (1 + rnd(3))); return { q: `${x} + ${y} = ${z}`, a: t ? 'صح' : 'خطأ', o: ['صح', 'خطأ'], s: 'dir="ltr"' }; }),
+            stroop: Q(() => { const CL = [['أحمر','#dc2626'],['أزرق','#2563eb'],['أخضر','#16a34a'],['أصفر','#ca8a04'],['بنفسجي','#9333ea']], [x, y] = shuf(CL); return { q: `<span style="color:${y[1]}">${x[0]}</span><div class="text-sm font-bold text-slate-500">اختار لون الكتابة مش معناها</div>`, a: y[0], o: pk(y[0], CL.map(c => c[0])) }; }),
+            cnt: Q(() => { const e = ['⭐','🌙','🍎','🐪','🌴'][rnd(5)], k = 2 + rnd(9); return { q: `<div class="text-3xl leading-loose">${(e + ' ').repeat(k)}</div>كام واحد؟`, a: k, o: numO(k) }; }),
+            oddw: Q(() => { const G = [['تفاح','موز','برتقال','عنب'],['سيارة','طيارة','قطار','سفينة'],['أحمر','أزرق','أخضر','أصفر'],['يد','رجل','عين','أذن'],['قلم','كتاب','دفتر','مسطرة'],['أسد','نمر','فهد','ذئب']], [x, y] = shuf(G), a = y[rnd(4)]; return { q: 'أيهم مش من نفس المجموعة؟', a, o: shuf([...shuf(x).slice(0, 3), a]) }; }),
+            opp: Q(() => { const P = [['كبير','صغير'],['طويل','قصير'],['حار','بارد'],['سريع','بطيء'],['قوي','ضعيف'],['نهار','ليل'],['جديد','قديم'],['سهل','صعب'],['فرحان','حزين'],['نظيف','متسخ']], [x, y] = P[rnd(10)], f = rnd(2) ? [x, y] : [y, x]; return { q: `عكس «${f[0]}»`, a: f[1], o: pk(f[1], P.flat()) }; }),
+            isl: Q(tv([['كم عدد أركان الإسلام؟',5,4,6,7],['أول سورة في المصحف؟','الفاتحة','البقرة','الإخلاص','الناس'],['كم عدد الصلوات المفروضة في اليوم؟',5,3,4,6],['في أي شهر يصوم المسلمون؟','رمضان','شعبان','محرم','شوال'],['أطول سورة في القرآن؟','البقرة','آل عمران','النساء','الكهف'],['أول الخلفاء الراشدين؟','أبو بكر','عمر','عثمان','علي'],['أين وُلد النبي ﷺ؟','مكة','المدينة','القدس','الطائف'],['كم عدد سور القرآن؟',114,100,110,120],['الملَك الذي نزل بالوحي؟','جبريل','ميكائيل','إسرافيل','رضوان'],['إلى أين هاجر النبي ﷺ؟','المدينة','الحبشة','الطائف','القدس']])),
+            gk: Q(tv([['عاصمة مصر؟','القاهرة','الإسكندرية','الجيزة','أسوان'],['كم يوم في الأسبوع؟',7,5,6,8],['أكبر كوكب في المجموعة الشمسية؟','المشتري','زحل','الأرض','المريخ'],['كم لون في قوس قزح؟',7,5,6,8],['أسرع حيوان بري؟','الفهد','الأسد','الحصان','الغزال'],['الكوكب الأحمر؟','المريخ','الزهرة','عطارد','نبتون'],['كم شهر في السنة؟',12,10,11,13],['أكبر محيط في العالم؟','الهادئ','الأطلسي','الهندي','المتجمد'],['كم ضلع للمثلث؟',3,4,5,6],['نهر النيل يصب في؟','البحر المتوسط','البحر الأحمر','المحيط الهادئ','الخليج']])),
+            pat: Q(() => { const E = shuf(['🔴','🟢','🔵','🟡','⭐','🌙']), pt = [[0,1],[0,1,2],[0,0,1]][rnd(3)], sq = [...Array(7)].map((_, i) => E[pt[i % pt.length]]); return { q: `<div class="text-3xl">${sq.slice(0, 6).join(' ')} ❓</div>`, a: sq[6], o: pk(sq[6], E) }; }),
+            miss: Q(() => { const x = 10 + rnd(40), y = 1 + rnd(30); return { q: `${x} + ؟ = ${x + y}`, a: y, o: numO(y), s: 'dir="ltr"' }; }),
+            rps(b, say) {
+                let w = 0, l = 0; const E = ['✊','✋','✌️'];
+                b.innerHTML = '<div id="ng-o" class="text-5xl my-3 h-16"></div><div class="grid grid-cols-3 gap-3">' + E.map((e, i) => `<button data-v="${i}" class="${ngBtn} text-4xl">${e}</button>`).join('') + '</div>';
+                say('أول واحد يوصل 5 يكسب • اختار');
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el || w == 5 || l == 5) return; const m = +el.dataset.v, c = rnd(3); b.querySelector('#ng-o').textContent = E[m] + ' ⚔️ ' + E[c]; if ((c + 1) % 3 == m) w++; else if (m != c) l++; say(`أنت ${w} - ${l} الكمبيوتر` + (w == 5 ? ' 🏆 كسبت!' : l == 5 ? ' 😅 خسرت' : '')); };
+            },
+            hang(b, say) {
+                const w = ['الصلاة','رمضان','الكعبة','المدينة','الزكاة','الحديث','مسجد','الصيام','الجنة','الصدقة'][rnd(10)], g = new Set(); let er = 0;
+                const rd = () => { const win = [...w].every(c => g.has(c)), lose = er >= 6; say(win ? '🏆 برافو!' : lose ? `💔 الكلمة: ${w}` : '❤️'.repeat(6 - er)); b.innerHTML = `<div class="text-3xl font-extrabold tracking-widest text-indigo-700 my-3">${[...w].map(c => g.has(c) || lose ? c : '_').join(' ')}</div><div class="flex flex-wrap gap-1.5 justify-center">` + [...'ابتثجحخدذرزسشصضطظعغفقكلمنهويةى'].map(c => `<button data-v="${c}" ${g.has(c) || win || lose ? 'disabled' : ''} class="w-9 h-9 rounded-lg bg-slate-100 font-bold disabled:opacity-30">${c}</button>`).join('') + '</div>'; };
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el) return; const c = el.dataset.v; g.add(c); if (!w.includes(c)) er++; rd(); }; rd();
+            },
+            slide(b, say) {
+                const t = [1,2,3,4,5,6,7,8,0]; let mv = 0;
+                const sw = i => { const z = t.indexOf(0); if (Math.abs((i / 3 | 0) - (z / 3 | 0)) + Math.abs(i % 3 - z % 3) == 1) { [t[i], t[z]] = [t[z], t[i]]; return true; } return false; };
+                for (let k = 0; k < 200; k++) sw(rnd(9));
+                const rd = () => { b.innerHTML = '<div class="grid grid-cols-3 gap-2">' + t.map((v, i) => `<button data-v="${i}" class="h-20 rounded-xl text-3xl font-extrabold ${v ? 'bg-indigo-500 text-white' : 'bg-transparent'}">${v || ''}</button>`).join('') + '</div>'; };
+                say('رتّب الأرقام من 1 لـ 8 والفراغ في الآخر'); rd();
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el || !sw(+el.dataset.v)) return; mv++; rd(); if (t.every((v, i) => v == (i + 1) % 9)) { say(`🏆 حليتها في ${mv} حركة`); b.onclick = null; } else say(`حركات: ${mv}`); };
+            },
+            dm(b, say) {
+                let L = 3;
+                const go = () => {
+                    const s = [...Array(L)].map(() => rnd(10)).join(''); say(`مستوى ${L - 2} • احفظ الرقم`); b.onclick = null;
+                    b.innerHTML = `<div class="text-4xl font-extrabold tracking-widest text-indigo-700 my-6" dir="ltr">${s}</div>`;
+                    NG.to(() => {
+                        b.innerHTML = '<input id="ng-i" type="tel" dir="ltr" class="w-full p-3 rounded-xl border-2 border-slate-300 text-center text-2xl" placeholder="اكتب الرقم"><button data-v="ok" class="w-full mt-3 py-2.5 rounded-xl bg-emerald-600 text-white font-bold">تأكيد</button>'; say('اكتب الرقم اللي حفظته');
+                        b.onclick = e => { if (!e.target.closest('[data-v]')) return; if (b.querySelector('#ng-i').value.trim() == s) { L++; go(); } else { b.onclick = null; say(`💔 غلط! الرقم كان ${s} • وصلت لـ ${L - 1} أرقام • أفضل: ${NG.best('dm', L - 1, true)}`); } };
+                    }, 1000 + L * 500);
+                };
+                go();
+            },
+            cps(b, say) {
+                let c = 0, t = 0, on = false;
+                b.innerHTML = '<button data-v="t" class="w-full h-40 rounded-2xl bg-rose-500 text-white text-3xl font-extrabold active:scale-95 transition">اضغط بسرعة!</button>'; say('10 ثواني • اضغط أسرع ما تقدر (بتبدأ من أول ضغطة)');
+                b.onclick = e => { if (!e.target.closest('[data-v]') || t < 0) return; if (!on) { on = true; t = 10; NG.iv(() => { t--; say(`⏱ ${t} ث • 👆 ${c}`); if (t <= 0) { NG.stop(); t = -1; say(`🏁 ${c} ضغطة • أفضل: ${NG.best('cps', c, true)}`); } }, 1000); } c++; };
+            },
+            hl(b, say) {
+                let cur = 1 + rnd(13), sc = 0;
+                const rd = () => { b.innerHTML = `<div class="text-6xl font-extrabold text-indigo-700 my-4">${cur}</div><div class="grid grid-cols-2 gap-3"><button data-v="h" class="${ngBtn}">⬆️ أعلى</button><button data-v="l" class="${ngBtn}">⬇️ أقل</button></div>`; say(`الرقم الجاي أعلى ولا أقل؟ • سلسلتك ${sc}`); };
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el) return; let nx; do { nx = 1 + rnd(13); } while (nx == cur); if ((nx > cur) == (el.dataset.v == 'h')) { sc++; cur = nx; rd(); } else { b.onclick = null; b.innerHTML = `<div class="text-6xl font-extrabold text-rose-600 my-4">${nx}</div>`; say(`💔 غلط! سلسلتك ${sc} • أفضل: ${NG.best('hl', sc, true)}`); } }; rd();
+            },
+            snake(b, say) {
+                const N = 12; let s = [[6,6],[5,6]], d = [1,0], nd = d, f = [2,2], sc = 0, dead = false;
+                const put = () => { do { f = [rnd(N), rnd(N)]; } while (s.some(p => p[0] == f[0] && p[1] == f[1])); };
+                b.innerHTML = '<div id="sk"></div><div dir="ltr" class="grid grid-cols-3 gap-2 w-44 mx-auto mt-3"><span></span><button data-v="0,-1" class="py-2 rounded-lg bg-slate-200 font-bold">⬆️</button><span></span><button data-v="-1,0" class="py-2 rounded-lg bg-slate-200 font-bold">⬅️</button><button data-v="0,1" class="py-2 rounded-lg bg-slate-200 font-bold">⬇️</button><button data-v="1,0" class="py-2 rounded-lg bg-slate-200 font-bold">➡️</button></div>';
+                const rd = () => { let h = '<div dir="ltr" class="grid mx-auto" style="grid-template-columns:repeat(12,1fr);width:min(100%,288px);gap:1px">'; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = s.findIndex(p => p[0] == x && p[1] == y); h += `<div style="aspect-ratio:1" class="${i == 0 ? 'bg-emerald-700' : i > 0 ? 'bg-emerald-400' : f[0] == x && f[1] == y ? 'bg-red-400' : 'bg-slate-200'} rounded-sm"></div>`; } b.querySelector('#sk').innerHTML = h + '</div>'; };
+                say('🍎 0 • وجّه الثعبان بالأسهم'); rd();
+                NG.iv(() => { if (dead) return; d = nd; const h = [s[0][0] + d[0], s[0][1] + d[1]]; if (h[0] < 0 || h[1] < 0 || h[0] >= N || h[1] >= N || s.some(p => p[0] == h[0] && p[1] == h[1])) { dead = true; say(`💥 خسرت! نقاطك ${sc} • أفضل: ${NG.best('sn', sc, true)}`); return; } s.unshift(h); if (h[0] == f[0] && h[1] == f[1]) { sc++; put(); } else s.pop(); say(`🍎 ${sc}`); rd(); }, 220);
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (!el) return; const v = el.dataset.v.split(',').map(Number); if (!(v[0] == -d[0] && v[1] == -d[1])) nd = v; };
+            },
+            bal(b, say) {
+                let sc = 0, tl = 30;
+                b.innerHTML = '<div class="grid grid-cols-4 gap-2">' + [...Array(16)].map((_, i) => `<button data-v="${i}" class="h-16 rounded-xl bg-sky-50 text-4xl"></button>`).join('') + '</div>'; const c = [...b.querySelectorAll('button')];
+                say(`⏱ ${tl} ث • 🎈 0`);
+                NG.iv(() => { const x = c[rnd(16)]; if (!x.textContent) { x.textContent = '🎈'; NG.to(() => { x.textContent = ''; }, 1400); } }, 450);
+                NG.iv(() => { tl--; say(`⏱ ${tl} ث • 🎈 ${sc}`); if (tl <= 0) { NG.stop(); b.onclick = null; c.forEach(x => x.textContent = ''); say(`⏰ خلص! فرقعت ${sc} • أفضل: ${NG.best('bal', sc, true)}`); } }, 1000);
+                b.onclick = e => { const el = e.target.closest('[data-v]'); if (el && el.textContent == '🎈') { sc++; el.textContent = '💥'; } };
+            }
+        };
+        // ركن ألعاب المعلم: كل الألعاب مفتوحة
+        document.body.appendChild(document.getElementById('game-fs'));
+        function renderTeacherGames() {
+            const old = [[1,'🌟','صائد النجوم','سرعة وتركيز','border-amber-300'],[2,'🚀','الصاروخ الطائر','طيران وحماس','border-indigo-300'],[3,'🧠','تحدي العقل','ألغاز ومنطق','border-emerald-300'],[4,'🎨','ذاكرة الألوان','قوّي ذاكرتك','border-pink-300'],[5,'➗','سباق الحساب','سرعة بديهة','border-orange-300']]
+                .concat(NGM.map((g, i) => [6 + i, g.e, g.n, g.d, g.c]));
+            document.getElementById('games-t-grid').innerHTML = old.map(g => `<button type="button" onclick="openGame(${g[0]})" class="bg-white hover:bg-slate-50 border-2 ${g[4]} rounded-2xl p-4 text-center shadow-sm hover:shadow-md transition active:scale-95"><div class="text-4xl mb-1">${g[1]}</div><div class="font-extrabold text-slate-800 text-sm sm:text-base">${g[2]}</div><div class="text-xs text-slate-500 mt-0.5">${g[3]}</div></button>`).join('');
+        }
+        function toggleTGames() {
+            const w = document.getElementById('games-t-wrap'); w.classList.toggle('hidden');
+            document.getElementById('games-t-arrow').textContent = w.classList.contains('hidden') ? '▼' : '▲';
+        }
+        renderTeacherGames();
+        renderNewGames();
 
         function retakeExam() {
             closeGame();
@@ -3079,6 +3366,7 @@ ${link}`);
             area.insertBefore(b, area.firstChild);
         }
         function openGamesHub() {
+            try { renderNewGames(); } catch (e) {}
             const w = $('games-grid-wrap'), a = $('games-hub-arrow');
             if (w) w.classList.remove('hidden');
             if (a) a.textContent = '▲';
@@ -3335,6 +3623,7 @@ ${link}`);
                         const cur = i >= 0 ? CATALOG[i] : { key: activeExamKey };
                         const prevBest = passedPct(cur);
                         localStorage.setItem(passKey(cur), String(Math.max(pct, prevBest === null ? 0 : prevBest)));
+                        try { renderNewGames(); } catch (e) {}
                         if (!window.__replay && (prevBest === null || pct >= prevBest)) {
                             localStorage.setItem(replayKey(cur), JSON.stringify({
                                 name: (($('student-name-input') || {}).value || '').trim() || 'طالب',

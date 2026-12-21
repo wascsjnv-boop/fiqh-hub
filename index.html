@@ -3023,7 +3023,7 @@ ${link}`);
             .filter(function (e) { return e && typeof e.key === 'string' && e.key; });
         const $ = function (id) { return document.getElementById(id); };
         // تجميع الاختبارات حسب المادة (بنفس ترتيب ظهورها في exams.js)
-        const subjectOf = function (e) { return (e.subject || '').trim() || 'عام'; };
+        const subjectOf = function (e) { const s = (e.subject || '').trim(); return (!s || s === 'عام') ? 'الفقه' : s; };
         const SUBJECTS = Array.from(new Set(CATALOG.map(subjectOf)));
         CATALOG.sort(function (a, b) { return SUBJECTS.indexOf(subjectOf(a)) - SUBJECTS.indexOf(subjectOf(b)); });
         let openSubject = null;
@@ -3379,7 +3379,7 @@ ${link}`);
             const decoded = decodeExamData(key);
             const title = $('exam-title').value.trim();
             if (!decoded || decoded.title !== title) return;
-            const subject = $('exam-subject').value.trim() || 'عام';
+            const subject = $('exam-subject').value.trim() || 'الفقه';
             const entry = '    { subject: ' + JSON.stringify(subject) + ', title: ' + JSON.stringify(title) + ', key: ' + JSON.stringify(key) + ' },';
             let box = $('catalog-entry-box');
             if (!box) {

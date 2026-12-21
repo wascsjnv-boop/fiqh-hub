@@ -223,6 +223,14 @@
                             </span>
                         </div>
 
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+                            <h4 class="font-bold text-slate-800">استيراد الأسئلة من ملف</h4>
+                            <p class="text-xs text-slate-500 leading-relaxed">كل سؤال في سطر، وتحته كل اختيار في سطر (أ) ب) ج) د)). علّم الصحيح بنجمة * أو اكتب تحت السؤال: الإجابة: ب</p>
+                            <input type="file" accept=".docx,.pdf,.txt" onchange="importFile(this)" class="block w-full text-sm">
+                            <textarea id="import-text" rows="4" dir="auto" placeholder="أو الصق الأسئلة هنا..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+                            <button type="button" onclick="importText()" class="w-full py-2.5 rounded-xl bg-brand-600 text-white font-bold text-sm">وزّع الأسئلة</button>
+                        </div>
+
                         <!-- قائمة بطاقات الأسئلة -->
                         <div id="questions-container" class="space-y-4">
                             <!-- يتم توليد الأسئلة هنا عبر JS -->
@@ -1244,6 +1252,7 @@
 
         function setCorrectOption(qIndex, optIndex) {
             teacherQuestions[qIndex].correctIndex = optIndex;
+            delete teacherQuestions[qIndex].noAnswer;
             renderTeacherQuestions();
         }
 
@@ -1284,6 +1293,7 @@
                 });
 
                 card.innerHTML = `
+                    ${q.noAnswer ? '<p class="text-xs font-bold text-amber-800 bg-amber-100 rounded-lg p-2">لم أجد الإجابة في الملف، اضغط على الاختيار الصحيح</p>' : ''}
                     <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <div class="flex items-center gap-2">
                             <span class="w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold flex items-center justify-center">${qIdx + 1}</span>
@@ -1341,6 +1351,10 @@
                 const q = teacherQuestions[i];
                 if (!q.text.trim()) {
                     showToast(`يرجى كتابة نص السؤال رقم ${i + 1}`, true);
+                    return null;
+                }
+                if (q.noAnswer) {
+                    showToast(`حدد الإجابة الصحيحة للسؤال رقم ${i + 1}`, true);
                     return null;
                 }
                 if (q.type === 'mcq') {
@@ -2546,6 +2560,107 @@ ${link}`);
                 .replace(/"/g, "&quot;")
                 .replace(/'/g, "&#039;");
         }
+    </script>
+    <!-- استيراد الأسئلة من ملف -->
+    <script>
+    function parseQuestions(text) {
+        const MARK = /[*✓✔✅☑]|\((?:صح|صحيح[ةه]?|correct)\)\s*$/gi;
+        const ANS = /^[*\s]*(?:ال[إا]جاب[ةه]|الحل|الجواب|answer)(?:\s+الصحيح[ةه])?\s*[:：\-=]\s*(.+)$/i;
+        const OPT = /^\(?\s*([أإابجدهوa-f])\s*[\)\]\.\-:ـ]\s*/i;
+        const NUM = /^(?:(?:السؤال|سؤال|س|q)\s*[0-9٠-٩]*\s*[\).\-:ـ]|[0-9٠-٩]+\s*[\).\-:ـ])\s*/i;
+        const norm = t => t.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[.\s]+$/, '').trim().toLowerCase();
+        const list = []; let q = null;
+        const start = t => { q = { text: t, options: [], correct: -1, answer: '' }; list.push(q); };
+        const addOpt = raw => {
+            if (!q) return;
+            const marked = raw.search(MARK) !== -1;
+            const t = raw.replace(MARK, '').trim().replace(OPT, '').trim();
+            if (!t) return;
+            if (marked) q.correct = q.options.length;
+            q.options.push(t);
+        };
+        text.replace(/\r/g, '').replace(/[\u200e\u200f]/g, '').split('\n').forEach(line => {
+            line = line.trim();
+            if (!line) return;
+            const bare = line.replace(MARK, '').trim();
+            const a = line.match(ANS);
+            if (a) { if (q) q.answer = a[1].replace(MARK, '').trim(); return; }
+            if (OPT.test(bare)) { line.split(/\s+(?=\*?\(?(?:[أإبجدهو]|[a-f])\s*[\)\-])/i).forEach(addOpt); return; }
+            if (NUM.test(bare) || /[؟?:]$/.test(bare) || !q || q.answer) { start(bare.replace(NUM, '')); return; }
+            addOpt(line);
+        });
+        return list.map(x => {
+            const letter = norm(x.answer.replace(/[\(\)\-]/g, ''));
+            const tf = ['صح', 'خطا'];
+            if (!x.options.length && tf.includes(norm(x.answer))) x.options = ['صح', 'خطأ'];
+            const isTf = x.options.length === 2 && x.options.every((o, i) => norm(o) === tf[i]);
+            if (x.answer && x.options.length) {
+                let i = x.options.findIndex(o => norm(o) === norm(x.answer));
+                if (i < 0 && letter.length === 1) i = ['ابجدهو', 'abcdef'].map(s => s.indexOf(letter)).find(n => n >= 0) ?? -1;
+                if (i >= 0 && i < x.options.length) x.correct = i;
+            }
+            return { text: x.text, type: isTf ? 'tf' : 'mcq', options: isTf ? ['صح', 'خطأ'] : x.options, correct: x.correct };
+        }).filter(x => x.text && x.options.length >= 2);
+    }
+
+    function importText() {
+        const found = parseQuestions(document.getElementById('import-text').value);
+        if (!found.length) return showToast('لم أجد أسئلة، تأكد أن كل اختيار في سطر', true);
+        teacherQuestions = teacherQuestions.filter(q => q.text.trim());
+        found.forEach((f, n) => teacherQuestions.push({
+            id: Date.now() + n, type: f.type, text: f.text, options: f.options,
+            correctIndex: Math.max(0, f.correct), points: 1, noAnswer: f.correct < 0
+        }));
+        renderTeacherQuestions();
+        document.getElementById('import-text').value = '';
+        const missing = found.filter(f => f.correct < 0).length;
+        showToast(`تمت إضافة ${found.length} سؤال` + (missing ? `، منها ${missing} بدون إجابة` : ''));
+    }
+
+    function loadLib(src) {
+        return new Promise((ok, fail) => {
+            const el = document.createElement('script');
+            el.src = src; el.onload = ok; el.onerror = fail;
+            document.head.appendChild(el);
+        });
+    }
+
+    async function importFile(input) {
+        const file = input.files[0];
+        if (!file) return;
+        const name = file.name.toLowerCase();
+        try {
+            let text = '';
+            if (name.endsWith('.docx')) {
+                if (!window.mammoth) await loadLib('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js');
+                const res = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+                const html = res.value.replace(/<br\s*\/?>/g, '</p><p>').replace(/<\/(p|li|h\d|td)>|<(ul|ol)>/g, '\n$&');
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                // الاختيار المكتوب بخط عريض يعتبر هو الصحيح
+                doc.querySelectorAll('p, li').forEach(el => {
+                    const b = el.querySelector(':scope > strong');
+                    if (b && b.textContent.trim() === el.textContent.trim() && !/[؟?:]$/.test(el.textContent.trim())) el.append(' *');
+                });
+                text = doc.body.textContent;
+            } else if (name.endsWith('.pdf')) {
+                const base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+                if (!window.pdfjsLib) await loadLib(base + 'pdf.min.js');
+                pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
+                const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+                for (let p = 1; p <= pdf.numPages; p++) {
+                    const content = await (await pdf.getPage(p)).getTextContent();
+                    text += content.items.map(i => i.str + (i.hasEOL ? '\n' : '')).join('') + '\n';
+                }
+            } else {
+                text = await file.text();
+            }
+            document.getElementById('import-text').value = text.replace(/\n\s*\n/g, '\n').trim();
+            showToast('راجع النص ثم اضغط "وزّع الأسئلة"');
+        } catch (e) {
+            showToast('تعذر قراءة الملف، انسخ الأسئلة والصقها', true);
+        }
+        input.value = '';
+    }
     </script>
     <!-- قفل الانتظار بعد الرسوب + رابط الدرس -->
     <script>

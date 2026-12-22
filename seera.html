@@ -60,6 +60,24 @@ input:focus,textarea:focus{outline:2px solid #6ee7b7;border-color:var(--g)}
 </div>
 <div class="wrap" id="app"><div class="msg">جاري تحميل الحلقات...</div></div>
 
+<audio id="nasheed" src="seera.mp3" preload="auto" autoplay></audio>
+<button class="btn p" id="snd" type="button" style="position:fixed;bottom:16px;left:16px;z-index:40;border-radius:999px;box-shadow:0 4px 12px #0003">🔊 تشغيل النشيد</button>
+<script>
+(function () {
+  var a = document.getElementById('nasheed'), b = document.getElementById('snd');
+  var events = ['pointerup', 'touchend', 'keydown'];
+  function label() { b.textContent = a.paused ? '🔊 تشغيل النشيد' : '⏸ إيقاف النشيد'; }
+  function play() { var p = a.play(); if (p && p.catch) p.catch(function () {}); }
+  function stopWaiting() { events.forEach(function (t) { document.removeEventListener(t, first, true); }); }
+  function first(e) { if (e.target !== b) play(); }
+  events.forEach(function (t) { document.addEventListener(t, first, true); });
+  a.addEventListener('playing', function () { stopWaiting(); label(); });
+  a.addEventListener('pause', label);
+  b.onclick = function () { stopWaiting(); if (a.paused) play(); else a.pause(); };
+  play();
+})();
+</script>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";

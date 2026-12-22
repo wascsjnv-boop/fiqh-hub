@@ -81,7 +81,7 @@ input:focus,textarea:focus{outline:2px solid #6ee7b7;border-color:var(--g)}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, collection, getDocs, query, orderBy, doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDfE1bJZJamqW4p7kKoOvW13qEY3XudHFw",
@@ -105,15 +105,17 @@ async function sha(pw) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
   return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
 }
-let eps = [], tpw = '', loadErr = '';
+let quizzes = [], eps = [], tpw = '', loadErr = '';
 const isT = () => !!tpw;
 
 async function load() {
   try {
-    const sn = await getDocs(query(collection(db, 'seera'), orderBy('n')));
-    eps = sn.docs.map(d => ({ id: d.id, ...d.data() }));
+    const sn = await getDocs(collection(db, 'seera'));
+    const all = sn.docs.map(d => ({ id: d.id, ...d.data() }));
+    eps = all.filter(x => x.type !== 'quiz').sort((a, b) => a.n - b.n);
+    quizzes = all.filter(x => x.type === 'quiz').sort((a, b) => a.to - b.to);
     loadErr = '';
-  } catch (e) { eps = []; loadErr = (e && e.code) || 'error'; }
+  } catch (e) { eps = []; quizzes = []; loadErr = (e && e.code) || 'error'; }
 }
 async function asTeacher(fn) {
   await signInWithEmailAndPassword(auth, TEACHER_EMAIL, tpw);
@@ -138,11 +140,11 @@ function updTbtn() { $('tbtn').textContent = isT() ? '🚪 خروج المعلم
 function home() {
   const read = store.get('seeraRead', []), last = store.get('seeraLast', 0);
   let h = '<div class="hero"><div class="b">﷽</div><h1>السيرة النبوية ﷺ</h1><p>حلقات مبسّطة تقرأها بالترتيب' + (eps.length ? ' • ' + eps.length + ' حلقة' : '') + '</p></div>';
-  if (isT()) h += '<div class="tbar"><span>👨‍🏫 وضع المعلم</span><a class="btn p" href="#new">➕ إضافة حلقة</a></div>';
+  if (isT()) h += '<div class="tbar"><span>👨‍🏫 وضع المعلم</span><a class="btn p" href="#new">➕ إضافة حلقة</a><a class="btn p" href="#quiz-new">📝 إضافة اختبار</a></div>';
   if (loadErr) h += '<div class="msg">تعذّر تحميل الحلقات (' + esc(loadErr) + '). ' + (loadErr.includes('permission') ? 'لازم تسمح بالقراءة للمجموعة seera في قواعد Firestore.' : 'اتأكد من الاتصال بالإنترنت وحاول تاني.') + '</div>';
   else if (!eps.length) h += '<div class="msg">لسه مفيش حلقات منشورة. استنّوا الحلقة الأولى قريباً بإذن الله ﷺ</div>';
   if (last && eps.some(e => e.n == last)) h += '<p style="text-align:center"><a class="btn p" href="#' + last + '">▶ كمّل من الحلقة ' + last + '</a></p>';
-  h += eps.map(e => '<a class="ep ' + (read.includes(+e.n) ? 'done' : '') + '" href="#' + e.n + '"><span class="num">' + (read.includes(+e.n) ? '✓' : e.n) + '</span><span class="tt">' + esc(e.title) + (e.sub ? '<span class="ss">' + esc(e.sub) + '</span>' : '') + '</span><span style="color:var(--g);font-weight:800;font-size:20px">‹</span></a>').join('');
+  h += eps.map((e, i) => '<a class="ep ' + (read.includes(+e.n) ? 'done' : '') + '" href="#' + e.n + '"><span class="num">' + (read.includes(+e.n) ? '✓' : e.n) + '</span><span class="tt">' + esc(e.title) + (e.sub ? '<span class="ss">' + esc(e.sub) + '</span>' : '') + '</span><span style="color:var(--g);font-weight:800;font-size:20px">‹</span></a>' + quizzesAfter(i)).join('');
   h += '<div class="salat">اللهم صلِّ وسلِّم وبارك على سيدنا محمد ﷺ</div>';
   $('app').innerHTML = h;
 }
@@ -158,7 +160,7 @@ function episode(n) {
     '<div class="tools"><a class="btn" href="#">☰ كل الحلقات</a><button class="btn" id="fm" type="button">أ-</button><button class="btn" id="fp" type="button">أ+</button>' +
     (isT() ? '<a class="btn" href="#edit-' + e.n + '">✏️ تعديل</a><button class="btn d" id="del" type="button">🗑️ حذف</button>' : '') + '</div>' +
     '<article class="read"><div class="kick">الحلقة ' + e.n + '</div><h2>' + esc(e.title) + '</h2>' +
-    '<div class="body" id="bd" style="--fs:' + store.get('seeraFs', 21) + 'px">' + renderBody(e.body) + '</div></article>' +
+    '<div class="body" id="bd" style="--fs:' + store.get('seeraFs', 21) + 'px">' + renderBody(e.body) + '</div></article>' + quizzesAfter(i) +
     '<div class="nav">' + (next ? '<a class="btn p" href="#' + next.n + '">الحلقة التالية ›</a>' : '<span></span>') + (prev ? '<a class="btn" href="#' + prev.n + '">‹ الحلقة السابقة</a>' : '') + '</div>' +
     '<div class="salat">اللهم صلِّ وسلِّم وبارك على سيدنا محمد ﷺ</div>';
   const set = d => { const v = Math.min(34, Math.max(16, store.get('seeraFs', 21) + d)); store.set('seeraFs', v); $('bd').style.setProperty('--fs', v + 'px'); };
@@ -202,9 +204,128 @@ function editor(n) {
   };
 }
 
+// ===== اختبارات السيرة =====
+    function parseQuestions(text) {
+        const MARK = /[*✓✔✅☑]|\((?:صح|صحيح[ةه]?|correct)\)\s*$/gi;
+        const ANS = /^[*\s]*(?:ال[إا]جاب[ةه]|الحل|الجواب|answer)(?:\s+الصحيح[ةه])?\s*[:：\-=]\s*(.+)$/i;
+        const OPT = /^\(?\s*([أإابجدهوa-f])\s*[\)\]\.\-:ـ]\s*/i;
+        const NUM = /^(?:(?:السؤال|سؤال|س|q)\s*[0-9٠-٩]*\s*[\).\-:ـ]|[0-9٠-٩]+\s*[\).\-:ـ])\s*/i;
+        const norm = t => t.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[.\s]+$/, '').trim().toLowerCase();
+        const list = []; let q = null;
+        const start = t => { q = { text: t, options: [], correct: -1, answer: '' }; list.push(q); };
+        const addOpt = raw => {
+            if (!q) return;
+            const marked = raw.search(MARK) !== -1;
+            const t = raw.replace(MARK, '').trim().replace(OPT, '').trim();
+            if (!t) return;
+            if (marked) q.correct = q.options.length;
+            q.options.push(t);
+        };
+        text.replace(/\r/g, '').replace(/[\u200e\u200f]/g, '').split('\n').forEach(line => {
+            line = line.trim();
+            if (!line) return;
+            const bare = line.replace(MARK, '').trim();
+            const a = line.match(ANS);
+            if (a) { if (q) q.answer = a[1].replace(MARK, '').trim(); return; }
+            if (OPT.test(bare)) { line.split(/\s+(?=\*?\(?(?:[أإبجدهو]|[a-f])\s*[\)\-])/i).forEach(addOpt); return; }
+            if (NUM.test(bare) || /[؟?:]$/.test(bare) || !q || q.answer) { start(bare.replace(NUM, '')); return; }
+            addOpt(line);
+        });
+        return list.map(x => {
+            const letter = norm(x.answer.replace(/[\(\)\-]/g, ''));
+            const tf = ['صح', 'خطا'];
+            if (!x.options.length && tf.includes(norm(x.answer))) x.options = ['صح', 'خطأ'];
+            const isTf = x.options.length === 2 && x.options.every((o, i) => norm(o) === tf[i]);
+            if (x.answer && x.options.length) {
+                let i = x.options.findIndex(o => norm(o) === norm(x.answer));
+                if (i < 0 && letter.length === 1) i = ['ابجدهو', 'abcdef'].map(s => s.indexOf(letter)).find(n => n >= 0) ?? -1;
+                if (i >= 0 && i < x.options.length) x.correct = i;
+            }
+            return { text: x.text, type: isTf ? 'tf' : 'mcq', options: isTf ? ['صح', 'خطأ'] : x.options, correct: x.correct };
+        }).filter(x => x.text && x.options.length >= 2);
+    }
+// الاختبار يظهر بعد آخر حلقة رقمها داخل نطاقه
+function quizzesAfter(i) {
+  const n = +eps[i].n, next = eps[i + 1] ? +eps[i + 1].n : Infinity;
+  return quizzes.filter(q => q.to >= n && q.to < next).map(q =>
+    '<div class="tbar"><span>📝 ' + esc(q.title) + '<span style="display:block;font-weight:400;font-size:12px">' + q.questions.length + ' سؤال • ' + q.duration + ' دقيقة</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">' +
+    '<a class="btn p" href="' + quizLink(q) + '">ابدأ الاختبار</a>' + (isT() ? '<a class="btn" href="#qedit-' + q.id + '">✏️ تعديل</a>' : '') + '</span></div>').join('');
+}
+// نفس ترميز رابط الاختبار في index.html علشان النتايج تتسجل عند المعلم
+function quizLink(q) {
+  const json = JSON.stringify({ t: q.title, d: q.duration, s: 'اختبار على الحلقات من ' + q.from + ' إلى ' + q.to,
+    q: q.questions.map(x => ({ y: x.type === 'tf' ? 1 : 0, x: x.text, o: x.options, c: x.correct, p: 1 })) });
+  let bin = ''; new TextEncoder().encode(json).forEach(c => bin += String.fromCharCode(c));
+  return 'index.html#exam=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+const toText = qs => qs.map((q, i) => (i + 1) + ') ' + q.text + '\n' + q.options.map((o, j) => ('أبجدهو'[j] || 'و') + ') ' + o + (j === q.correct ? ' *' : '')).join('\n')).join('\n\n');
+
+function quizEditor(id) {
+  if (!isT()) { location.hash = '#'; return; }
+  const z = id ? quizzes.find(x => x.id === id) : null;
+  if (id && !z) return home();
+  const lastN = eps.length ? +eps[eps.length - 1].n : 0;
+  const start = quizzes.length ? quizzes[quizzes.length - 1].to + 1 : 1;
+  $('app').innerHTML =
+    '<div class="tools"><a class="btn" href="#">← رجوع</a></div><div class="read"><h2>' + (z ? 'تعديل الاختبار' : 'اختبار جديد') + '</h2>' +
+    '<div class="help">آخر حلقة نزلت: ' + lastN + '</div>' +
+    '<label>الاختبار على كام حلقة؟</label><div class="tools"><button class="btn" type="button" data-size="10">10 حلقات</button><button class="btn" type="button" data-size="20">20 حلقة</button></div>' +
+    '<label>من حلقة</label><input id="q-from" type="number" min="1"><label>إلى حلقة</label><input id="q-to" type="number" min="1">' +
+    '<label>مدة الاختبار بالدقايق</label><input id="q-d" type="number" min="1" max="180">' +
+    '<label>الصق الأسئلة هنا</label><textarea id="q-text" rows="12" placeholder="1) متى وُلد النبي ﷺ؟&#10;أ) عام الفيل *&#10;ب) عام الهجرة"></textarea>' +
+    '<div class="help">كل اختيار في سطر، وحط * جنب الإجابة الصحيحة (أو اكتب تحت السؤال: الإجابة: أ).</div>' +
+    '<div class="tools" style="margin-top:12px"><button class="btn" id="q-split" type="button">✨ وزّع الأسئلة</button></div><div id="q-prev"></div>' +
+    '<div class="err" id="q-err"></div><button class="btn p" id="q-save" type="button">💾 حفظ ونشر للطلبة</button> ' +
+    (z ? '<button class="btn d" id="q-del" type="button">🗑️ حذف الاختبار</button>' : '') + '</div>';
+  $('q-from').value = z ? z.from : start;
+  $('q-to').value = z ? z.to : start + 9;
+  $('q-d').value = z ? z.duration : 15;
+  $('q-text').value = z ? toText(z.questions) : '';
+  document.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { $('q-to').value = (parseInt($('q-from').value, 10) || 1) + +b.dataset.size - 1; });
+  let list = z ? z.questions.map(q => ({ ...q })) : [];
+  const preview = () => {
+    $('q-prev').innerHTML = list.length ? '<label>' + list.length + ' سؤال (راجع الإجابة الصحيحة)</label>' + list.map((q, i) =>
+      '<div class="msg" style="text-align:right;color:var(--ink)"><b>' + (i + 1) + ') ' + esc(q.text) + '</b>' + q.options.map((o, j) =>
+      '<label style="font-weight:400"><input type="radio" style="width:auto" name="a' + i + '" data-i="' + i + '" value="' + j + '"' + (q.correct === j ? ' checked' : '') + '> ' + esc(o) + '</label>').join('') + '</div>').join('') : '';
+    $('q-prev').querySelectorAll('input').forEach(r => r.onchange = () => { list[+r.dataset.i].correct = +r.value; });
+  };
+  const split = () => { list = parseQuestions($('q-text').value); preview(); $('q-err').textContent = list.length ? '' : 'لم أجد أسئلة، تأكد إن كل اختيار في سطر.'; };
+  let dirty = false;
+  $('q-text').oninput = () => { dirty = true; };
+  $('q-split').onclick = () => { split(); dirty = false; };
+  preview();
+  $('q-save').onclick = async () => {
+    const er = $('q-err'), from = parseInt($('q-from').value, 10), to = parseInt($('q-to').value, 10);
+    if (dirty) { split(); dirty = false; }
+    if (!(from >= 1 && to >= from)) { er.textContent = 'راجع أرقام الحلقات.'; return; }
+    if (to > lastN) { er.textContent = 'آخر حلقة نزلت رقمها ' + lastN + '. الاختبار يكون على الحلقات المنشورة بس.'; return; }
+    if (!list.length) { er.textContent = 'الصق الأسئلة الأول.'; return; }
+    const miss = list.findIndex(q => q.correct < 0);
+    if (miss >= 0) { er.textContent = 'حدد الإجابة الصحيحة للسؤال رقم ' + (miss + 1) + '.'; return; }
+    const newId = 'quiz' + from + '-' + to;
+    if (quizzes.some(x => x.id === newId && (!z || x.id !== z.id))) { er.textContent = 'فيه اختبار على نفس الحلقات. عدّله بدل ما تضيف جديد.'; return; }
+    const data = { type: 'quiz', from, to, title: 'اختبار السيرة: الحلقات ' + from + ' - ' + to, duration: Math.min(180, parseInt($('q-d').value, 10) || 15), questions: list, updated: new Date().toISOString() };
+    $('q-save').disabled = true; er.textContent = 'جاري الحفظ...';
+    try {
+      await asTeacher(async () => {
+        await setDoc(doc(db, 'seera', newId), data);
+        if (z && z.id !== newId) await deleteDoc(doc(db, 'seera', z.id));
+      });
+      await load(); location.hash = '#'; route();
+    } catch (x) { er.textContent = errText(x); $('q-save').disabled = false; }
+  };
+  if ($('q-del')) $('q-del').onclick = async () => {
+    if (!confirm('متأكد إنك عايز تحذف الاختبار ده؟')) return;
+    try { await asTeacher(() => deleteDoc(doc(db, 'seera', z.id))); await load(); location.hash = '#'; route(); }
+    catch (x) { $('q-err').textContent = errText(x); }
+  };
+}
+
 function route() {
   const h = location.hash.replace('#', '');
   if (h === 'new') editor(0);
+  else if (h === 'quiz-new') quizEditor('');
+  else if (h.startsWith('qedit-')) quizEditor(h.slice(6));
   else if (h.startsWith('edit-')) editor(parseInt(h.slice(5), 10));
   else if (parseInt(h, 10)) episode(parseInt(h, 10));
   else home();

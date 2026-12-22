@@ -6,7 +6,7 @@
 <title>السيرة النبوية — منصة كن محمديا</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f8fafc;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--g:#047857;--gold:#b8892b;--soft:#ecfdf5}
 *{box-sizing:border-box}
@@ -33,7 +33,7 @@ a{color:inherit;text-decoration:none}
 .read{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 18px;box-shadow:0 1px 3px #0001}
 .read .kick{color:var(--gold);font-weight:800;font-size:14px}
 .read h2{margin:2px 0 14px;font-size:26px;font-weight:800;color:var(--g)}
-.body{font-family:'Amiri','Cairo',serif;font-size:var(--fs,22px);line-height:2.1}
+.body{font-family:'Noto Naskh Arabic',serif;font-size:var(--fs,21px);line-height:2.15;font-weight:500;color:#1e293b}
 .body p{margin:0 0 14px}
 .body h3{font-family:'Cairo',sans-serif;font-size:1.05em;color:var(--g);margin:22px 0 8px;font-weight:800}
 .body blockquote{margin:14px 0;padding:10px 14px;border-right:4px solid var(--gold);background:#fffbeb;border-radius:10px;font-weight:700}
@@ -44,7 +44,7 @@ a{color:inherit;text-decoration:none}
 .msg{background:#fff;border:1px dashed var(--line);border-radius:14px;padding:16px;text-align:center;color:var(--mute);margin-bottom:12px}
 label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}
 input,textarea{width:100%;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;font:600 16px 'Cairo',sans-serif;background:#fff;color:var(--ink)}
-textarea{font-family:'Amiri','Cairo',serif;font-size:19px;line-height:1.9;resize:vertical}
+textarea{font-family:'Noto Naskh Arabic',serif;font-size:19px;line-height:1.9;resize:vertical}
 input:focus,textarea:focus{outline:2px solid #6ee7b7;border-color:var(--g)}
 .help{font-size:12px;color:var(--mute);background:#f1f5f9;border-radius:10px;padding:8px 10px;margin-top:8px}
 .err{color:#b91c1c;font-weight:700;font-size:14px;min-height:20px;margin-top:8px}
@@ -158,10 +158,10 @@ function episode(n) {
     '<div class="tools"><a class="btn" href="#">☰ كل الحلقات</a><button class="btn" id="fm" type="button">أ-</button><button class="btn" id="fp" type="button">أ+</button>' +
     (isT() ? '<a class="btn" href="#edit-' + e.n + '">✏️ تعديل</a><button class="btn d" id="del" type="button">🗑️ حذف</button>' : '') + '</div>' +
     '<article class="read"><div class="kick">الحلقة ' + e.n + '</div><h2>' + esc(e.title) + '</h2>' +
-    '<div class="body" id="bd" style="--fs:' + store.get('seeraFs', 22) + 'px">' + renderBody(e.body) + '</div></article>' +
+    '<div class="body" id="bd" style="--fs:' + store.get('seeraFs', 21) + 'px">' + renderBody(e.body) + '</div></article>' +
     '<div class="nav">' + (next ? '<a class="btn p" href="#' + next.n + '">الحلقة التالية ›</a>' : '<span></span>') + (prev ? '<a class="btn" href="#' + prev.n + '">‹ الحلقة السابقة</a>' : '') + '</div>' +
     '<div class="salat">اللهم صلِّ وسلِّم وبارك على سيدنا محمد ﷺ</div>';
-  const set = d => { const v = Math.min(34, Math.max(16, store.get('seeraFs', 22) + d)); store.set('seeraFs', v); $('bd').style.setProperty('--fs', v + 'px'); };
+  const set = d => { const v = Math.min(34, Math.max(16, store.get('seeraFs', 21) + d)); store.set('seeraFs', v); $('bd').style.setProperty('--fs', v + 'px'); };
   $('fm').onclick = () => set(-2); $('fp').onclick = () => set(2);
   if ($('del')) $('del').onclick = async () => {
     if (!confirm('متأكد إنك عايز تحذف الحلقة ' + e.n + '؟')) return;

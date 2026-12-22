@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>السيرة النبوية — منصة كن محمديا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f8fafc;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--g:#047857;--gold:#b8892b;--soft:#ecfdf5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo',sans-serif;line-height:1.8}
+a{color:inherit;text-decoration:none}
+.top{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px}
+.top .t{font-weight:800;font-size:17px;color:var(--g)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 14px;font:700 14px 'Cairo',sans-serif;cursor:pointer;color:var(--ink)}
+.btn:hover{background:var(--soft)}
+.btn.p{background:var(--g);color:#fff;border-color:var(--g)}
+.btn.p:hover{background:#065f46}
+.btn.d{color:#b91c1c;border-color:#fecaca}
+.wrap{max-width:720px;margin:0 auto;padding:18px 16px 60px}
+.hero{border-radius:20px;padding:24px 18px;text-align:center;color:#fff;background:linear-gradient(135deg,#047857,#0d9488);border:2px solid #fcd34d;margin-bottom:18px}
+.hero .b{color:#fde68a;font-size:22px}
+.hero h1{margin:4px 0;font-size:28px;font-weight:800}
+.hero p{margin:0;opacity:.92;font-size:14px}
+.ep{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;box-shadow:0 1px 2px #0001;transition:.15s}
+.ep:hover{border-color:var(--g);transform:translateY(-1px)}
+.num{flex:none;width:46px;height:46px;border-radius:14px;background:var(--soft);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
+.ep .tt{flex:1;font-weight:800}
+.ep .ss{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.done .num{background:var(--g);color:#fff}
+.read{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 18px;box-shadow:0 1px 3px #0001}
+.read .kick{color:var(--gold);font-weight:800;font-size:14px}
+.read h2{margin:2px 0 14px;font-size:26px;font-weight:800;color:var(--g)}
+.body{font-family:'Amiri','Cairo',serif;font-size:var(--fs,22px);line-height:2.1}
+.body p{margin:0 0 14px}
+.body h3{font-family:'Cairo',sans-serif;font-size:1.05em;color:var(--g);margin:22px 0 8px;font-weight:800}
+.body blockquote{margin:14px 0;padding:10px 14px;border-right:4px solid var(--gold);background:#fffbeb;border-radius:10px;font-weight:700}
+.nav{display:flex;gap:10px;justify-content:space-between;margin-top:18px;flex-wrap:wrap}
+.tools{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.salat{text-align:center;color:var(--g);font-weight:800;margin-top:22px}
+.tbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fffbeb;border:1px dashed var(--gold);border-radius:14px;padding:10px 12px;margin-bottom:14px;font-weight:700}
+.msg{background:#fff;border:1px dashed var(--line);border-radius:14px;padding:16px;text-align:center;color:var(--mute);margin-bottom:12px}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}
+input,textarea{width:100%;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;font:600 16px 'Cairo',sans-serif;background:#fff;color:var(--ink)}
+textarea{font-family:'Amiri','Cairo',serif;font-size:19px;line-height:1.9;resize:vertical}
+input:focus,textarea:focus{outline:2px solid #6ee7b7;border-color:var(--g)}
+.help{font-size:12px;color:var(--mute);background:#f1f5f9;border-radius:10px;padding:8px 10px;margin-top:8px}
+.err{color:#b91c1c;font-weight:700;font-size:14px;min-height:20px;margin-top:8px}
+.ov{position:fixed;inset:0;z-index:50;background:#0f172acc;display:flex;align-items:center;justify-content:center;padding:16px}
+.ov .box{background:#fff;border-radius:20px;padding:22px;width:100%;max-width:360px}
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="btn" href="index.html">‹ الرئيسية</a>
+  <div class="t">📖 السيرة النبوية</div>
+  <button class="btn" id="tbtn" type="button">🔐 المعلم</button>
+</div>
+<div class="wrap" id="app"><div class="msg">جاري تحميل الحلقات...</div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, collection, getDocs, query, orderBy, doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDfE1bJZJamqW4p7kKoOvW13qEY3XudHFw",
+  authDomain: "exams-96425.firebaseapp.com",
+  projectId: "exams-96425",
+  storageBucket: "exams-96425.firebasestorage.app",
+  messagingSenderId: "653341634950",
+  appId: "1:653341634950:web:bb6a409d495993d564fc07"
+};
+const TEACHER_EMAIL = "teacher@kun-muhammadi.com";
+const TEACHER_PASSWORD_HASH = "c7bddd2f82dd180c8b3cd01b8b1f472952f148cc7485af322059273efddcf477";
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+async function sha(pw) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
+  return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
+}
+let eps = [], tpw = '', loadErr = '';
+const isT = () => !!tpw;
+
+async function load() {
+  try {
+    const sn = await getDocs(query(collection(db, 'seera'), orderBy('n')));
+    eps = sn.docs.map(d => ({ id: d.id, ...d.data() }));
+    loadErr = '';
+  } catch (e) { eps = []; loadErr = (e && e.code) || 'error'; }
+}
+async function asTeacher(fn) {
+  await signInWithEmailAndPassword(auth, TEACHER_EMAIL, tpw);
+  try { return await fn(); } finally { try { await signOut(auth); } catch (e) {} }
+}
+function errText(e) {
+  const c = (e && e.code) || '';
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') || c.includes('invalid-login')) return 'حساب المعلم على Firebase غير مطابق لكلمة سر المنصة.';
+  if (c.includes('permission-denied')) return 'قواعد Firestore لا تسمح بالكتابة. ضيف قاعدة المجموعة seera (الخطوات في الرد).';
+  return 'حصل خطأ: ' + (c || (e && e.message) || 'unknown');
+}
+function renderBody(t) {
+  return String(t || '').trim().split(/\n\s*\n/).map(b => {
+    b = b.trim();
+    if (b.startsWith('## ')) return '<h3>' + esc(b.slice(3)) + '</h3>';
+    if (b.startsWith('> ')) return '<blockquote>' + esc(b.replace(/^> ?/gm, '')).replace(/\n/g, '<br>') + '</blockquote>';
+    return '<p>' + esc(b).replace(/\n/g, '<br>') + '</p>';
+  }).join('');
+}
+function updTbtn() { $('tbtn').textContent = isT() ? '🚪 خروج المعلم' : '🔐 المعلم'; }
+
+function home() {
+  const read = store.get('seeraRead', []), last = store.get('seeraLast', 0);
+  let h = '<div class="hero"><div class="b">﷽</div><h1>السيرة النبوية ﷺ</h1><p>حلقات مبسّطة تقرأها بالترتيب' + (eps.length ? ' • ' + eps.length + ' حلقة' : '') + '</p></div>';
+  if (isT()) h += '<div class="tbar"><span>👨‍🏫 وضع المعلم</span><a class="btn p" href="#new">➕ إضافة حلقة</a></div>';
+  if (loadErr) h += '<div class="msg">تعذّر تحميل الحلقات (' + esc(loadErr) + '). ' + (loadErr.includes('permission') ? 'لازم تسمح بالقراءة للمجموعة seera في قواعد Firestore.' : 'اتأكد من الاتصال بالإنترنت وحاول تاني.') + '</div>';
+  else if (!eps.length) h += '<div class="msg">لسه مفيش حلقات منشورة. استنّوا الحلقة الأولى قريباً بإذن الله ﷺ</div>';
+  if (last && eps.some(e => e.n == last)) h += '<p style="text-align:center"><a class="btn p" href="#' + last + '">▶ كمّل من الحلقة ' + last + '</a></p>';
+  h += eps.map(e => '<a class="ep ' + (read.includes(+e.n) ? 'done' : '') + '" href="#' + e.n + '"><span class="num">' + (read.includes(+e.n) ? '✓' : e.n) + '</span><span class="tt">' + esc(e.title) + (e.sub ? '<span class="ss">' + esc(e.sub) + '</span>' : '') + '</span><span style="color:var(--g);font-weight:800;font-size:20px">‹</span></a>').join('');
+  h += '<div class="salat">اللهم صلِّ وسلِّم وبارك على سيدنا محمد ﷺ</div>';
+  $('app').innerHTML = h;
+}
+
+function episode(n) {
+  const i = eps.findIndex(x => x.n == n), e = eps[i];
+  if (!e) return home();
+  const read = store.get('seeraRead', []);
+  if (!read.includes(+n)) { read.push(+n); store.set('seeraRead', read); }
+  store.set('seeraLast', +n);
+  const prev = eps[i - 1], next = eps[i + 1];
+  $('app').innerHTML =
+    '<div class="tools"><a class="btn" href="#">☰ كل الحلقات</a><button class="btn" id="fm" type="button">أ-</button><button class="btn" id="fp" type="button">أ+</button>' +
+    (isT() ? '<a class="btn" href="#edit-' + e.n + '">✏️ تعديل</a><button class="btn d" id="del" type="button">🗑️ حذف</button>' : '') + '</div>' +
+    '<article class="read"><div class="kick">الحلقة ' + e.n + '</div><h2>' + esc(e.title) + '</h2>' +
+    '<div class="body" id="bd" style="--fs:' + store.get('seeraFs', 22) + 'px">' + renderBody(e.body) + '</div></article>' +
+    '<div class="nav">' + (next ? '<a class="btn p" href="#' + next.n + '">الحلقة التالية ›</a>' : '<span></span>') + (prev ? '<a class="btn" href="#' + prev.n + '">‹ الحلقة السابقة</a>' : '') + '</div>' +
+    '<div class="salat">اللهم صلِّ وسلِّم وبارك على سيدنا محمد ﷺ</div>';
+  const set = d => { const v = Math.min(34, Math.max(16, store.get('seeraFs', 22) + d)); store.set('seeraFs', v); $('bd').style.setProperty('--fs', v + 'px'); };
+  $('fm').onclick = () => set(-2); $('fp').onclick = () => set(2);
+  if ($('del')) $('del').onclick = async () => {
+    if (!confirm('متأكد إنك عايز تحذف الحلقة ' + e.n + '؟')) return;
+    try { await asTeacher(() => deleteDoc(doc(db, 'seera', e.id))); await load(); location.hash = '#'; route(); }
+    catch (er) { alert(errText(er)); }
+  };
+}
+
+function editor(n) {
+  if (!isT()) { location.hash = '#'; return; }
+  const e = n ? eps.find(x => x.n == n) : null;
+  if (n && !e) return home();
+  const nextN = eps.length ? Math.max.apply(null, eps.map(x => +x.n)) + 1 : 1;
+  $('app').innerHTML =
+    '<div class="tools"><a class="btn" href="#">← رجوع</a></div><div class="read"><h2>' + (e ? 'تعديل الحلقة' : 'إضافة حلقة جديدة') + '</h2>' +
+    '<label>رقم الحلقة</label><input id="f-n" type="number" min="1">' +
+    '<label>عنوان الحلقة</label><input id="f-t" placeholder="مثال: مولد النبي ﷺ">' +
+    '<label>وصف قصير (اختياري)</label><input id="f-s">' +
+    '<label>نص الحلقة</label><textarea id="f-b" rows="16" placeholder="اكتب أو الصق نص الحلقة هنا"></textarea>' +
+    '<div class="help">سطر فاضي بين كل فقرة والتانية. ابدأ السطر بـ ## لعنوان فرعي، وبـ &gt; لآية أو حديث (بيظهر في إطار).</div>' +
+    '<div class="err" id="f-err"></div><button class="btn p" id="f-save" type="button">💾 حفظ ونشر للطلبة</button></div>';
+  $('f-n').value = e ? e.n : nextN; $('f-t').value = e ? e.title : ''; $('f-s').value = e ? (e.sub || '') : ''; $('f-b').value = e ? e.body : '';
+  $('f-save').onclick = async () => {
+    const num = parseInt($('f-n').value, 10), title = $('f-t').value.trim(), sub = $('f-s').value.trim(), body = $('f-b').value.trim(), er = $('f-err');
+    if (!num || num < 1) { er.textContent = 'اكتب رقم الحلقة.'; return; }
+    if (!title) { er.textContent = 'اكتب عنوان الحلقة.'; return; }
+    if (!body) { er.textContent = 'اكتب نص الحلقة.'; return; }
+    if (eps.some(x => x.n == num && (!e || x.id !== e.id))) { er.textContent = 'رقم الحلقة ده مستخدم قبل كده.'; return; }
+    const id = 'ep' + String(num).padStart(4, '0');
+    $('f-save').disabled = true; er.textContent = 'جاري الحفظ...';
+    try {
+      await asTeacher(async () => {
+        await setDoc(doc(db, 'seera', id), { n: num, title: title.slice(0, 200), sub: sub.slice(0, 200), body: body.slice(0, 200000), updated: new Date().toISOString() });
+        if (e && e.id !== id) await deleteDoc(doc(db, 'seera', e.id));
+      });
+      await load(); location.hash = '#' + num; route();
+    } catch (x) { er.textContent = errText(x); $('f-save').disabled = false; }
+  };
+}
+
+function route() {
+  const h = location.hash.replace('#', '');
+  if (h === 'new') editor(0);
+  else if (h.startsWith('edit-')) editor(parseInt(h.slice(5), 10));
+  else if (parseInt(h, 10)) episode(parseInt(h, 10));
+  else home();
+  window.scrollTo(0, 0);
+}
+
+function openLogin() {
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = '<div class="box"><h2 style="margin:0 0 6px;color:var(--g)">🔐 دخول المعلم</h2><p style="margin:0 0 8px;color:var(--mute);font-size:14px">أدخل كلمة سر المعلم لإضافة الحلقات.</p><input id="lp" type="password" placeholder="كلمة السر"><div class="err" id="le"></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn p" id="lok" type="button" style="flex:1;justify-content:center">دخول</button><button class="btn" id="lno" type="button">إلغاء</button></div></div>';
+  document.body.appendChild(o);
+  const close = () => o.remove(), go = async () => {
+    const pw = $('lp').value;
+    let ok = false; try { ok = (await sha(pw)) === TEACHER_PASSWORD_HASH; } catch (e) {}
+    if (!ok) { $('le').textContent = 'كلمة السر غلط.'; return; }
+    tpw = pw; try { sessionStorage.setItem('teacherAuth', '1'); sessionStorage.setItem('teacherPw', pw); } catch (e) {}
+    close(); updTbtn(); route();
+  };
+  $('lok').onclick = go; $('lno').onclick = close; $('lp').onkeydown = ev => { if (ev.key === 'Enter') go(); }; $('lp').focus();
+}
+$('tbtn').onclick = () => {
+  if (isT()) { tpw = ''; try { sessionStorage.removeItem('teacherAuth'); sessionStorage.removeItem('teacherPw'); } catch (e) {} updTbtn(); location.hash = '#'; route(); }
+  else openLogin();
+};
+
+(async function init() {
+  try { if (sessionStorage.getItem('teacherAuth') === '1') { const p = sessionStorage.getItem('teacherPw') || ''; if (p && (await sha(p)) === TEACHER_PASSWORD_HASH) tpw = p; } } catch (e) {}
+  updTbtn();
+  await load();
+  route();
+  window.addEventListener('hashchange', route);
+})();
+</script>
+</body>
+</html>

@@ -3840,7 +3840,15 @@ ${link}`);
     function finish() { ev.forEach(function (t) { document.removeEventListener(t, first, true); }); }
     function first() { try { var p = a.play(); if (p && p.then) p.then(finish).catch(function () {}); else finish(); } catch (e) {} }
     ev.forEach(function (t) { document.addEventListener(t, first, true); });
-    try { var p0 = a.play(); if (p0 && p0.then) p0.then(finish).catch(function () {}); } catch (e) {}
+    function gate() {
+        try { if (sessionStorage.getItem('salatGate')) return; sessionStorage.setItem('salatGate', '1'); } catch (e) {}
+        var d = document.createElement('div');
+        d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(135deg,#047857,#0d9488);color:#fff;text-align:center;cursor:pointer';
+        d.innerHTML = '<div><div style="font-size:28px;color:#fde68a;margin-bottom:8px">﷽</div><div style="font-size:30px;font-weight:900;line-height:1.6">يا عم صلِّ على النبي ﷺ</div><div style="margin-top:10px;font-size:15px;opacity:.9">اللهم صلِّ وسلِّم وبارك على سيدنا محمد</div><div style="margin-top:22px;display:inline-block;background:#fff;color:#047857;font-weight:800;font-size:18px;padding:12px 28px;border-radius:999px">🔊 اضغط للدخول</div></div>';
+        d.onclick = function () { try { var p = a.play(); if (p && p.then) p.then(finish).catch(function () {}); } catch (e) {} if (d.parentNode) d.parentNode.removeChild(d); };
+        document.body.appendChild(d);
+    }
+    try { var p0 = a.play(); if (p0 && p0.then) p0.then(finish).catch(function () { gate(); }); } catch (e) {}
 })();
 </script>
 <script>

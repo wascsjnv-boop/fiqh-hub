@@ -3932,8 +3932,14 @@ OneSignalDeferred.push(async function (OneSignal) {
   show();
   OneSignal.User.PushSubscription.addEventListener('change', show);
   b.onclick = async function () {
-    if (OneSignal.Notifications.permissionNative === 'denied') return alert('الإشعارات مقفولة من إعدادات المتصفح، افتحها للموقع ده وجرّب تاني.');
-    await OneSignal.User.PushSubscription.optIn();
+    if (!('Notification' in window)) return alert('المتصفح ده مش بيدعم الإشعارات، افتح الموقع من Chrome.');
+    b.textContent = '⏳ لحظة...';
+    try {
+      var p = await Notification.requestPermission();
+      if (p !== 'granted') alert(p === 'denied' ? 'كود 1: الإشعارات محظورة من إعدادات Chrome أو الموبايل.' : 'كود 2: Chrome ما أظهرش سؤال السماح.');
+      else { await OneSignal.User.PushSubscription.optIn(); alert('✅ الإشعارات اتفعلت'); }
+    } catch (e) { alert('كود 3: ' + e.message); }
+    b.textContent = '🔔 فعّل الإشعارات';
     show();
   };
 });

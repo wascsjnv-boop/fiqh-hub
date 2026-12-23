@@ -137,14 +137,30 @@ function renderBody(t) {
 }
 function updTbtn() { $('tbtn').textContent = isT() ? '🚪 خروج المعلم' : '🔐 المعلم'; }
 
+// ===== فتح الحلقات بالترتيب =====
+const done = () => store.get('seeraDone', []);
+const passed = q => !!store.get('seeraPass', {})[q.id];
+const waitMin = q => Math.max(0, Math.ceil(((store.get('seeraWait', {})[q.id] || 0) - Date.now()) / 60000));
+const after = i => quizzes.filter(q => q.to >= +eps[i].n && q.to < (eps[i + 1] ? +eps[i + 1].n : Infinity));
+// open[i]: الحلقة i مفتوحة ، ready: الاختبارات اللي الطالب يقدر يدخلها
+function progress() {
+  let ok = true; const open = [], ready = {}, read = done();
+  eps.forEach((e, i) => {
+    open[i] = isT() || ok;
+    ok = ok && read.includes(+e.n);
+    after(i).forEach(q => { ready[q.id] = isT() || ok; ok = ok && passed(q); });
+  });
+  return { open, ready };
+}
+
 function home() {
-  const read = store.get('seeraRead', []), last = store.get('seeraLast', 0);
+  const read = done(), P = progress(), last = store.get('seeraLast', 0);
   let h = '<div class="hero"><div class="b">﷽</div><h1>السيرة النبوية ﷺ</h1><p>حلقات مبسّطة تقرأها بالترتيب' + (eps.length ? ' • ' + eps.length + ' حلقة' : '') + '</p></div>';
   if (isT()) h += '<div class="tbar"><span>👨‍🏫 وضع المعلم</span><a class="btn p" href="#new">➕ إضافة حلقة</a><a class="btn p" href="#quiz-new">📝 إضافة اختبار</a></div>';
   if (loadErr) h += '<div class="msg">تعذّر تحميل الحلقات (' + esc(loadErr) + '). ' + (loadErr.includes('permission') ? 'لازم تسمح بالقراءة للمجموعة seera في قواعد Firestore.' : 'اتأكد من الاتصال بالإنترنت وحاول تاني.') + '</div>';
   else if (!eps.length) h += '<div class="msg">لسه مفيش حلقات منشورة. استنّوا الحلقة الأولى قريباً بإذن الله ﷺ</div>';
-  if (last && eps.some(e => e.n == last)) h += '<p style="text-align:center"><a class="btn p" href="#' + last + '">▶ كمّل من الحلقة ' + last + '</a></p>';
-  h += eps.map((e, i) => '<a class="ep ' + (read.includes(+e.n) ? 'done' : '') + '" href="#' + e.n + '"><span class="num">' + (read.includes(+e.n) ? '✓' : e.n) + '</span><span class="tt">' + esc(e.title) + (e.sub ? '<span class="ss">' + esc(e.sub) + '</span>' : '') + '</span><span style="color:var(--g);font-weight:800;font-size:20px">‹</span></a>' + quizzesAfter(i)).join('');
+  if (last && eps.some((e, i) => e.n == last && P.open[i])) h += '<p style="text-align:center"><a class="btn p" href="#' + last + '">▶ كمّل من الحلقة ' + last + '</a></p>';
+  h += eps.map((e, i) => (!P.open[i] ? '<div class="ep" style="opacity:.55"><span class="num">🔒</span><span class="tt">الحلقة ' + e.n + ': ' + esc(e.title) + '</span></div>' : '<a class="ep ' + (read.includes(+e.n) ? 'done' : '') + '" href="#' + e.n + '"><span class="num">' + (read.includes(+e.n) ? '✓' : e.n) + '</span><span class="tt">' + esc(e.title) + (e.sub ? '<span class="ss">' + esc(e.sub) + '</span>' : '') + '</span><span style="color:var(--g);font-weight:800;font-size:20px">‹</span></a>') + quizzesAfter(i)).join('');
   h += '<div class="salat">اللهم صلِّ وسلِّم وبارك على سيدنا محمد ﷺ</div>';
   $('app').innerHTML = h;
 }
@@ -152,8 +168,7 @@ function home() {
 function episode(n) {
   const i = eps.findIndex(x => x.n == n), e = eps[i];
   if (!e) return home();
-  const read = store.get('seeraRead', []);
-  if (!read.includes(+n)) { read.push(+n); store.set('seeraRead', read); }
+  if (!progress().open[i]) { location.hash = '#'; return home(); }
   store.set('seeraLast', +n);
   const prev = eps[i - 1], next = eps[i + 1];
   $('app').innerHTML =
@@ -161,9 +176,15 @@ function episode(n) {
     (isT() ? '<a class="btn" href="#edit-' + e.n + '">✏️ تعديل</a><button class="btn d" id="del" type="button">🗑️ حذف</button>' : '') + '</div>' +
     '<article class="read"><div class="kick">الحلقة ' + e.n + '</div><h2>' + esc(e.title) + '</h2>' +
     '<div class="body" id="bd" style="--fs:' + store.get('seeraFs', 21) + 'px">' + renderBody(e.body) + '</div></article>' + quizzesAfter(i) +
-    '<div class="nav">' + (next ? '<a class="btn p" href="#' + next.n + '">الحلقة التالية ›</a>' : '<span></span>') + (prev ? '<a class="btn" href="#' + prev.n + '">‹ الحلقة السابقة</a>' : '') + '</div>' +
+    '<div class="nav">' + (isT() || done().includes(+e.n) ? (next && progress().open[i + 1] ? '<a class="btn p" href="#' + next.n + '">الحلقة التالية ›</a>' : '<span></span>') : '<button class="btn p" id="fin" type="button">✓ خلصت قراءة الحلقة</button>') + (prev ? '<a class="btn" href="#' + prev.n + '">‹ الحلقة السابقة</a>' : '') + '</div>' +
     '<div class="salat">اللهم صلِّ وسلِّم وبارك على سيدنا محمد ﷺ</div>';
   const set = d => { const v = Math.min(34, Math.max(16, store.get('seeraFs', 21) + d)); store.set('seeraFs', v); $('bd').style.setProperty('--fs', v + 'px'); };
+  if ($('fin')) $('fin').onclick = () => {
+    store.set('seeraDone', done().concat(+e.n));
+    if (next && progress().open[i + 1]) location.hash = '#' + next.n;
+    else if (after(i).length) location.hash = '#';
+    else { $('fin').disabled = true; $('fin').textContent = '✓ تمت القراءة'; }
+  };
   $('fm').onclick = () => set(-2); $('fp').onclick = () => set(2);
   if ($('del')) $('del').onclick = async () => {
     if (!confirm('متأكد إنك عايز تحذف الحلقة ' + e.n + '؟')) return;
@@ -247,13 +268,15 @@ function editor(n) {
 // الاختبار يظهر بعد آخر حلقة رقمها داخل نطاقه
 function quizzesAfter(i) {
   const n = +eps[i].n, next = eps[i + 1] ? +eps[i + 1].n : Infinity;
+  const ready = progress().ready;
   return quizzes.filter(q => q.to >= n && q.to < next).map(q =>
     '<div class="tbar"><span>📝 ' + esc(q.title) + '<span style="display:block;font-weight:400;font-size:12px">' + q.questions.length + ' سؤال • ' + q.duration + ' دقيقة</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">' +
-    '<a class="btn p" href="' + quizLink(q) + '">ابدأ الاختبار</a>' + (isT() ? '<a class="btn" href="#qedit-' + q.id + '">✏️ تعديل</a>' : '') + '</span></div>').join('');
+    (!isT() && passed(q) ? '<b style="color:var(--g)">✅ نجحت</b>' : !ready[q.id] ? '<span>🔒 اقرأ الحلقات الأول</span>' : !isT() && waitMin(q) ? '<span>⏳ الاختبار يتفتح بعد ' + waitMin(q) + ' دقيقة</span>' : '<a class="btn p" href="' + quizLink(q) + '">ابدأ الاختبار</a>') + (isT() ? '<a class="btn" href="#qedit-' + q.id + '">✏️ تعديل</a>' : '') + '</span></div>').join('');
 }
 // نفس ترميز رابط الاختبار في index.html علشان النتايج تتسجل عند المعلم
 function quizLink(q) {
   const json = JSON.stringify({ t: q.title, d: q.duration, s: 'اختبار على الحلقات من ' + q.from + ' إلى ' + q.to,
+    sq: { id: q.id, eps: eps.filter(e => e.n >= q.from && e.n <= q.to).map(e => +e.n) },
     q: q.questions.map(x => ({ y: x.type === 'tf' ? 1 : 0, x: x.text, o: x.options, c: x.correct, p: 1 })) });
   let bin = ''; new TextEncoder().encode(json).forEach(c => bin += String.fromCharCode(c));
   return 'index.html#exam=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -356,6 +379,7 @@ $('tbtn').onclick = () => {
   await load();
   route();
   window.addEventListener('hashchange', route);
+  window.addEventListener('pageshow', ev => { if (ev.persisted) route(); });
 })();
 </script>
 </body>

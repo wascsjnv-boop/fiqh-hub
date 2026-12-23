@@ -3919,5 +3919,24 @@ ${link}`);
   };
 })();
 </script>
+<!-- إشعارات OneSignal -->
+<button id="push-btn" type="button" class="no-print" style="display:none;position:fixed;bottom:16px;left:16px;z-index:60;background:#047857;color:#fff;border:0;border-radius:999px;padding:12px 18px;font:700 14px Cairo,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)">🔔 فعّل الإشعارات</button>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function (OneSignal) {
+  var dir = location.pathname.replace(/[^\/]*$/, '');
+  await OneSignal.init({ appId: '9e5a19dc-3fd4-42aa-a42e-bbdc22f63b04', serviceWorkerPath: dir.slice(1) + 'OneSignalSDKWorker.js', serviceWorkerParam: { scope: dir } });
+  var b = document.getElementById('push-btn');
+  function show() { b.style.display = OneSignal.Notifications.isPushSupported() && !OneSignal.User.PushSubscription.optedIn ? 'block' : 'none'; }
+  show();
+  OneSignal.User.PushSubscription.addEventListener('change', show);
+  b.onclick = async function () {
+    if (OneSignal.Notifications.permissionNative === 'denied') return alert('الإشعارات مقفولة من إعدادات المتصفح، افتحها للموقع ده وجرّب تاني.');
+    await OneSignal.User.PushSubscription.optIn();
+    show();
+  };
+});
+</script>
 </body>
 </html>

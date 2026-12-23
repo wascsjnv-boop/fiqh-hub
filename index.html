@@ -1176,6 +1176,7 @@
                     title: minified.t || "اختبار بدون عنوان",
                     duration: Math.max(1, parseInt(minified.d) || 15),
                     desc: minified.s || "",
+                    sq: minified.sq || null,
                     resultsUrl: isValidResultsUrl(minified.r) ? minified.r : "",
                     questions: (minified.q || []).map((q, idx) => ({
                         id: idx + 1,
@@ -1764,7 +1765,7 @@ ${link}`);
             });
 
             const percentage = totalScore > 0 ? Math.round((earnedScore / totalScore) * 100) : 0;
-            const passed = percentage >= 50;
+            const passed = activeStudentExam.sq ? percentage > 50 : percentage >= 50;
 
             sendResultToTeacher({
                 name: studentName,
@@ -3105,7 +3106,7 @@ ${link}`);
         const VIDEOS_URL = (typeof S.VIDEOS_URL === 'string' && S.VIDEOS_URL) ? S.VIDEOS_URL : 'https://t.me/wertvcx/2968';
 
         async function lockKey() {
-            if (!activeExamKey || isTeacher) return null; // المعلم والمعاينة مستثنيين
+            if (!activeExamKey || isTeacher || (activeStudentExam && activeStudentExam.sq)) return null; // المعلم والمعاينة مستثنيين
             return 'examFail_' + (await hashPassword(activeExamKey)).slice(0, 12);
         }
         async function remainingMs() {
@@ -3283,6 +3284,7 @@ ${link}`);
                 (async function () {
                     try {
                         removeVideosCard();
+                        if (activeStudentExam.sq) return;
                         if (currentPercent() < PASS_PERCENT) {
                             showVideosCard();
                             await setWait();
@@ -3877,6 +3879,44 @@ ${link}`);
         try { window.salatPlay && window.salatPlay(); window.scrollTo(0, 0); } catch (e) {}
         return r;
     };
+})();
+</script>
+<script>
+// اختبارات السيرة: النجاح أكثر من 50%، والرسوب = إعادة قراءة الحلقات وانتظار ساعة
+(function () {
+  function get(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function quiz() { return !isTeacher && activeStudentExam && activeStudentExam.sq; }
+  var start = window.startStudentExam, submit = window.submitStudentExam;
+  window.startStudentExam = function () {
+    var q = quiz();
+    if (q) {
+      var read = get('seeraDone', []), min = Math.ceil(((get('seeraWait', {})[q.id] || 0) - Date.now()) / 60000);
+      if (!q.eps.every(function (n) { return read.indexOf(n) >= 0; })) return showToast('لازم تقرأ الحلقات اللي قبل الاختبار الأول', true);
+      if (min > 0) return showToast('تقدر تمتحن تاني بعد ' + min + ' دقيقة', true);
+    }
+    return start.apply(this, arguments);
+  };
+  window.submitStudentExam = function () {
+    var r = submit.apply(this, arguments), q = quiz();
+    var old = document.getElementById('seera-box'); if (old) old.remove();
+    var rb = document.querySelector('button[onclick="retakeExam()"]'); if (rb && activeStudentExam.sq) rb.classList.add('hidden');
+    if (!q) return r;
+    var ok = parseInt(document.getElementById('res-percentage').textContent, 10) > 50;
+    var pass = get('seeraPass', {}), wait = get('seeraWait', {});
+    if (ok) { pass[q.id] = true; delete wait[q.id]; }
+    else if (!pass[q.id]) {
+      wait[q.id] = Date.now() + 3600000;
+      set('seeraDone', get('seeraDone', []).filter(function (n) { return q.eps.indexOf(n) < 0; }));
+    }
+    set('seeraPass', pass); set('seeraWait', wait);
+    var box = document.createElement('div');
+    box.id = 'seera-box';
+    box.className = 'no-print bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-center space-y-3';
+    box.innerHTML = '<p class="font-bold text-amber-900">' + (ok ? 'مبروك! الحلقات اللي بعد الاختبار اتفتحت لك.' : pass[q.id] ? 'إنت ناجح في الاختبار ده قبل كده.' : 'نتيجتك مش أكتر من 50%. لازم تقرأ الحلقات اللي قبل الاختبار تاني، وتقدر تمتحن بعد ساعة.') + '</p><a href="seera.html" class="inline-block px-5 py-2.5 bg-emerald-700 text-white text-sm font-bold rounded-xl">' + (ok || pass[q.id] ? 'كمّل السيرة' : 'ارجع اقرأ الحلقات') + '</a>';
+    document.getElementById('student-result-area').prepend(box);
+    return r;
+  };
 })();
 </script>
 </body>
